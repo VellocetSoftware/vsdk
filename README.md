@@ -43,11 +43,31 @@ compiler receive the new profile and `ProjectVersion.txt`.
 For desktop UI changes, use `development-plugin-for-avalonia` alongside `ui-ux-pro-max`
 and follow the Avalonia version pinned in the project.
 
-Vellocet Central pins `Vellocet.UI.Avalonia` 0.7.0 from `vendor/nuget`, matching
+Vellocet Central pins `Vellocet.UI.Avalonia` 0.11.0 from `vendor/nuget`, matching
 Vertex and Stereoform. `App.axaml` selects the Neutral accent preset for black-and-white controls. Black surfaces,
 control states, system typography and form spacing belong to `vellocet-ui`;
 SDK setup logic and field labels stay here. The setup window uses the shared
 `comfortable` density. Update the immutable package and checksum together.
+
+## Startup updates
+
+Vertex and Stereoform use the same `Vellocet.Central.Updates` package. Call
+`StartupUpdatePrompt.CheckAsync` after the editor window opens. The package
+asks the registered Central launcher to check the catalog and presents the
+same **Open Vellocet Central** and **Later** choices in each editor. Central
+offers updates for its active installations. Older Vertex revisions used by
+pinned SDK projects can still open.
+
+Each Central installation registers the software in its Steam-supplied catalog.
+The editor can fall back to another registered installation when one is removed
+or has an older catalog. Vertex's catalog carries a stable `releaseOrder` based
+on the source revision's Git history and a source timestamp for older receipts.
+Build Vertex release inputs from a full Git checkout. Stereoform releases use
+`releasedAt` in UTC Unix seconds.
+
+Pack `src/Vellocet.Central.Updates` and use the same immutable NuGet archive
+and checksum in both editors' `vendor/nuget` feeds. Update the pinned
+references and lock files together when publishing a new package version.
 
 ## Standalone resources
 
@@ -106,6 +126,42 @@ Launcher/osx-<architecture>/VSDK.app/
 toolchain.json
 LICENSE.txt
 ```
+
+### Independently installed software and extensions
+
+The ANEURISM IV Tool and Grimwar Playtest launch option use the Central-only
+depot. Central presents **Software** for Vertex, **Extensions** for game
+authoring packs, and **Account** for email sign-in and key redemption. It verifies each archive against the digest in the launcher's
+catalog and installs it in the user's Central library. Each game extension
+uses the Vertex revision it was built with. Installed tools can open offline.
+
+TeamCity's **Vellocet Central and SDK Downloads** and **Grimwar Playtest Central
+and SDK Downloads** jobs produce three release inputs:
+
+- `central-launcher.zip` contains the Steam depot files. Its `Launcher/` paths
+  are the same as the existing tool launcher paths.
+- `central-private/` contains archives to upload as private objects under
+  `central/private/` in Spaces. Launch each protected download from Central.
+  Steam verifies game ownership, and a Vellocet account can use keys for
+  key-enabled downloads. After downloading, select **Install archive**.
+- `private-downloads.json` supplies the release policies for Nexus. Combine the
+  `packages` arrays from both builds and set the compact JSON as
+  `NEXUS_CENTRAL_RELEASE_POLICY_JSON`. Configure a publisher key with General API
+  access to the relevant AppIDs, and enable downloads with
+  `NEXUS_CENTRAL_DOWNLOADS_ENABLED`. Set
+  `NEXUS_CENTRAL_PLAYTEST_DOWNLOADS_ENABLED` for the active Playtest window.
+
+Pass `--key-package <id>` to the release packager to permit account keys for a
+private package. Once that policy is published, Nexus administrators issue keys
+under **Nexus users → Package keys**. In Central, choose **Account → Open Nexus
+account** and redeem the key. Use the same browser for the package download.
+
+An approved public Vertex build can use the CDN. Set
+`env.CENTRAL_PUBLIC_VERTEX_BASE` to the HTTPS path for the public archives in
+the packaging job and upload its `central-public/` output there. A blank setting
+uses the same private download flow as the game extensions.
+
+### Bundled Steam SDK
 
 The Grimwar SDK Steam depot includes Central, Vertex and the Grimwar SDK together. Steam installs and updates all three. Each game SDK owns its profile, authoring assets and compiler under its own directory in `Apps/`.
 Central displays the optional `library-icon.png` next to each SDK manifest. The exporter takes it from the game repository’s `Vertex/library-icon.png`.

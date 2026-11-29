@@ -34,9 +34,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../Vellocet.Central.Updates/Vellocet.Central.Updates.csproj" GlobalPropertiesToRemove="AssemblyName"/>
         <PackageReference Include="Avalonia" Version="12.1.1"/>
         <PackageReference Include="Avalonia.Desktop" Version="12.1.1"/>
-        <PackageReference Include="Vellocet.UI.Avalonia" Version="0.7.0"/>
+        <PackageReference Include="Vellocet.UI.Avalonia" Version="0.11.0"/>
         <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
             <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
             <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>

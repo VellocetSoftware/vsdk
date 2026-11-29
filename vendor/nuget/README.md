@@ -9,7 +9,7 @@ nuget.org. Keep this archive in source control so a clean checkout is buildable.
 
 | Package | SHA-256 |
 | --- | --- |
-| `Vellocet.UI.Avalonia.0.7.0.nupkg` | `6088fbe904f265518d166f0d5af6c469588d7610b8b8f00c2010871913851e86` |
+| `Vellocet.UI.Avalonia.0.11.0.nupkg` | `edca95af83ddf4b503b20941f133e2dd988927a882e1cc02b091b2ba792b1a01` |
 
 Update the archive, exact package reference, lock files (where used) and checksum
 together. Published versions are immutable. The package includes the Vellocet

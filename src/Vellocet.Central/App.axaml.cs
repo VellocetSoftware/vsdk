@@ -54,7 +54,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var service = Program.Service();
-            desktop.MainWindow = Program.ShowSetup && service.Paths.Manifests.Length == 1
+            desktop.MainWindow = Program.ShowSetup && service.Paths.Manifests.Length == 1 && File.Exists(service.Paths.VertexExecutable) && service.Paths.RequiredVertexVersion == null
                 ? new MainWindow(service) : new LibraryWindow(service);
         }
 

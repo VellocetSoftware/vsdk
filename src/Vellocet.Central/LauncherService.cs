@@ -99,7 +99,7 @@ internal sealed class LauncherService(LauncherPaths paths)
         if (!Directory.Exists(compiler)) throw new InvalidDataException("The SDK compiler is missing. Reinstall the SDK.");
         if (!root.TryGetProperty("editorProject", out _) && !File.Exists(Resolve(projectRoot, root.GetProperty("compilerInputs").GetString())))
             throw new InvalidDataException("The SDK compiler inventory is missing. Reinstall the SDK.");
-        if (!File.Exists(Paths.VertexExecutable)) throw new FileNotFoundException("Vertex is missing for this computer. Reinstall the matching game SDK distribution.", Paths.VertexExecutable);
+        RequireVertex();
         return $"{game.GetProperty("name").GetString()} SDK ready · {game.GetProperty("engineId").GetString()} {version}";
     }
 
@@ -109,28 +109,59 @@ internal sealed class LauncherService(LauncherPaths paths)
         StartVertex(map, game, Paths.Manifest);
     }
 
-    public void OpenEditor() => StartVertex(null, null, Paths.Manifests.Length == 1 ? Paths.Manifest : null);
+    public void OpenEditor()
+    {
+        if (Paths.OpenEditorExecutable != Paths.VertexExecutable)
+        {
+            OpenApplication(Paths.OpenEditorExecutable, "Vertex");
+            return;
+        }
+        StartVertex(null, null, Paths.Manifests.Length == 1 && Paths.RequiredVertexVersion == null ? Paths.Manifest : null);
+    }
 
     private void StartVertex(string? map, string? game, string? manifest)
     {
-        var start = new ProcessStartInfo(Paths.VertexApplication == null ? Paths.VertexExecutable : "/usr/bin/open")
-            { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(manifest ?? Paths.VertexExecutable)! };
-        if (Paths.VertexApplication is { } application)
+        RequireVertex(manifest != null);
+        var arguments = new List<string>();
+        if (manifest != null) arguments.AddRange(["--sdk", manifest]);
+        if (!string.IsNullOrWhiteSpace(game)) arguments.AddRange(["--game", game]);
+        if (map != null) arguments.AddRange(["--map", Path.GetFullPath(map)]);
+        OpenApplication(Paths.VertexExecutable, "Vertex", Paths.VertexApplication, arguments,
+            Path.GetDirectoryName(manifest ?? Paths.VertexExecutable)!);
+    }
+
+    internal static void OpenApplication(string executable, string name)
+    {
+        var bundle = OperatingSystem.IsMacOS() ? new FileInfo(executable).Directory!.Parent!.Parent!.FullName : null;
+        OpenApplication(executable, name, bundle, [], Path.GetDirectoryName(executable)!);
+    }
+
+    private static void OpenApplication(string executable, string name, string? bundle, IEnumerable<string> arguments,
+        string workingDirectory)
+    {
+        var start = new ProcessStartInfo(bundle == null ? executable : "/usr/bin/open")
+            { UseShellExecute = false, WorkingDirectory = workingDirectory };
+        if (bundle != null)
         {
             start.RedirectStandardError = true;
-            start.ArgumentList.Add("-n"); start.ArgumentList.Add("-a"); start.ArgumentList.Add(application);
+            start.ArgumentList.Add("-n"); start.ArgumentList.Add("-a"); start.ArgumentList.Add(bundle);
             start.ArgumentList.Add("--args");
         }
-        if (manifest != null) { start.ArgumentList.Add("--sdk"); start.ArgumentList.Add(manifest); }
-        if (!string.IsNullOrWhiteSpace(game)) { start.ArgumentList.Add("--game"); start.ArgumentList.Add(game); }
-        if (map != null) { start.ArgumentList.Add("--map"); start.ArgumentList.Add(Path.GetFullPath(map)); }
-        using var process = Process.Start(start) ?? throw new IOException("Vertex could not start.");
-        if (Paths.VertexApplication != null)
-        {
-            var error = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            if (process.ExitCode != 0) throw new IOException("macOS could not open Vertex. " + error.Trim());
-        }
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start) ?? throw new IOException(name + " could not start.");
+        if (bundle == null) return;
+        var error = process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        if (process.ExitCode != 0) throw new IOException($"macOS could not open {name}. " + error.Trim());
+    }
+
+    private void RequireVertex(bool checkExtension = true)
+    {
+        if (checkExtension && Paths.RequiredVertexVersion is { } required)
+            throw new InvalidOperationException($"Install Vertex {required[..Math.Min(required.Length, 12)]} from the Software section to use this extension.");
+        if (!File.Exists(Paths.VertexExecutable))
+            throw new FileNotFoundException("Download Vertex from the Software section in Vellocet Central.", Paths.VertexExecutable);
     }
 
     private static string Resolve(string directory, string? relative)

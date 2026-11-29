@@ -5,6 +5,26 @@
         x:Class="Vellocet.Central.Views.LibraryWindow" Title="Vellocet Central"
         Icon="/Assets/vellocet-logo.ico" Classes="comfortable"
         Width="760" Height="530" MinWidth="470" MinHeight="360">
+  <Window.Resources>
+    <DataTemplate x:Key="LibraryItemTemplate" x:DataType="views:LibraryItem">
+      <HeaderedContentControl Classes="libraryEntry" ui:LibraryEntry.Icon="{Binding Icon}" Margin="0,0,0,8">
+        <HeaderedContentControl.Header>
+          <StackPanel Classes="field">
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Description}" IsVisible="{Binding IsExtension}" Classes="muted" TextWrapping="Wrap" />
+          </StackPanel>
+        </HeaderedContentControl.Header>
+        <StackPanel Classes="field">
+          <Button Content="{Binding OpenLabel}" IsVisible="{Binding IsInstalled}"
+                  AutomationProperties.Name="{Binding OpenName}" Click="OpenItemClicked" />
+          <Button Content="{Binding DownloadLabel}" IsVisible="{Binding CanDownload}"
+                  AutomationProperties.Name="{Binding DownloadName}" Click="DownloadClicked" />
+          <Button Content="Install archive" IsVisible="{Binding CanImport}"
+                  AutomationProperties.Name="{Binding ImportName}" Click="ImportClicked" />
+        </StackPanel>
+      </HeaderedContentControl>
+    </DataTemplate>
+  </Window.Resources>
   <Grid RowDefinitions="Auto,*,Auto">
     <Border Classes="statusBar" Padding="{DynamicResource Vellocet.Layout.LibraryHeaderInset}">
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Vellocet.Layout.FormGap}">
@@ -12,40 +32,52 @@
         <TextBlock Text="Vellocet Central" Classes="sectionHeading" VerticalAlignment="Center" />
       </StackPanel>
     </Border>
-    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="{DynamicResource Vellocet.Layout.LibraryBodyInset}" Classes="form">
-        <TextBlock Text="Your library" Classes="display" Margin="0,0,0,8" />
-        <HeaderedContentControl Classes="libraryEntry" ui:LibraryEntry.Icon="/Assets/vertex-library-icon.png">
-          <HeaderedContentControl.Header>
-            <StackPanel Classes="field">
-              <TextBlock Text="Vertex" Classes="sectionHeading" />
-              <TextBlock Text="Map editor" Classes="muted" />
-            </StackPanel>
-          </HeaderedContentControl.Header>
-          <Button x:Name="OpenEditor" Content="Open Vertex" Classes="primary"
-                  Click="OpenEditorClicked" />
-        </HeaderedContentControl>
-        <TextBlock Text="Game SDKs" Classes="sectionHeading" Margin="0,12,0,0" />
-        <ItemsControl x:Name="SdkList">
-          <ItemsControl.ItemTemplate>
-            <DataTemplate x:DataType="views:LibrarySdk">
-              <HeaderedContentControl Classes="libraryEntry" ui:LibraryEntry.Icon="{Binding Icon}" Margin="0,0,0,8">
-                <HeaderedContentControl.Header>
-                  <StackPanel Classes="field">
-                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock Text="Authoring assets and compiler" Classes="muted" TextWrapping="Wrap" />
-                  </StackPanel>
-                </HeaderedContentControl.Header>
-                <Button Content="Manage SDK"
-                        AutomationProperties.Name="{Binding ActionName}" Click="ManageClicked" />
-              </HeaderedContentControl>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <TextBlock x:Name="EmptyLibrary" Text="Install a game SDK through Steam to add it to your library."
-                   Classes="muted" TextWrapping="Wrap" IsVisible="False" />
-      </StackPanel>
-    </ScrollViewer>
-    <TextBlock Grid.Row="2" x:Name="LibraryStatus" Margin="{DynamicResource Vellocet.Layout.LibraryStatusInset}" TextWrapping="Wrap" IsVisible="False" />
+    <TabControl Grid.Row="1" x:Name="LibraryActions" SelectedIndex="0">
+      <TabItem Header="Software">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="{DynamicResource Vellocet.Layout.LibraryBodyInset}" Classes="form">
+            <HeaderedContentControl Classes="libraryEntry" ui:LibraryEntry.Icon="/Assets/vertex-library-icon.png">
+              <HeaderedContentControl.Header>
+                <StackPanel Classes="field">
+                  <TextBlock Text="Vertex" Classes="sectionHeading" />
+                  <TextBlock x:Name="VertexStatus" Text="Map editor" Classes="muted" />
+                </StackPanel>
+              </HeaderedContentControl.Header>
+              <StackPanel Classes="field">
+                <Button x:Name="OpenEditor" Content="Open Vertex" Classes="primary" Click="OpenEditorClicked" />
+                <Button x:Name="DownloadEditor" Content="Download Vertex" Click="DownloadEditorClicked" />
+                <Button x:Name="ImportEditor" Content="Install archive" AutomationProperties.Name="Install Vertex archive"
+                        Click="ImportEditorClicked" />
+              </StackPanel>
+            </HeaderedContentControl>
+            <ItemsControl x:Name="SoftwareList" ItemTemplate="{StaticResource LibraryItemTemplate}" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Extensions">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="{DynamicResource Vellocet.Layout.LibraryBodyInset}" Classes="form">
+            <ItemsControl x:Name="SdkList" ItemTemplate="{StaticResource LibraryItemTemplate}" />
+            <TextBlock x:Name="EmptyLibrary" Text="No extension downloads are available for this installation yet."
+                       Classes="muted" TextWrapping="Wrap" IsVisible="False" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+      <TabItem Header="Account">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Margin="{DynamicResource Vellocet.Layout.LibraryBodyInset}" Classes="form">
+            <TextBlock Text="Vellocet account" Classes="display" />
+            <TextBlock Text="View your account and redeem package keys in Nexus."
+                       Classes="muted" TextWrapping="Wrap" />
+            <Button Content="Open Nexus account" Classes="primary" Click="AccountClicked" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+    <StackPanel Grid.Row="2" Margin="{DynamicResource Vellocet.Layout.LibraryStatusInset}" Classes="field">
+      <TextBlock x:Name="LibraryStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" IsVisible="False" />
+      <ProgressBar x:Name="DownloadProgress" IsVisible="False" />
+      <Button x:Name="CancelDownload" Content="Cancel" IsVisible="False" Click="CancelClicked" />
+    </StackPanel>
   </Grid>
 </Window>

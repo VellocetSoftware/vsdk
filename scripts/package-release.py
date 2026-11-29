@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Split validated SDK build outputs into the launcher depot and independent downloads."""
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import re
+import shutil
+import tempfile
+from urllib.parse import urlsplit
+from zipfile import ZIP_DEFLATED, ZipFile
+
+RUNTIMES = ("win-x64", "osx-arm64", "osx-x64")
+PRODUCTS = {
+    ("com.vellocet.aneurism-iv", 2773280): ("aneurism-iv", "ANEURISM IV SDK"),
+    ("com.vellocet.grimwar", 4219460): ("grimwar", "Grimwar SDK"),
+    ("com.vellocet.grimwar", 4617740): ("grimwar-playtest", "Grimwar Playtest SDK"),
+}
+
+
+def read(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def require_revision(value):
+    if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{40}", value):
+        raise ValueError("A clean source revision is required.")
+    return value
+
+
+def destination_url(value):
+    url = urlsplit(value)
+    if url.scheme != "https" or not url.hostname or url.username or url.password or url.query or url.fragment:
+        raise ValueError("Download locations must use HTTPS without credentials or a query.")
+    return value.rstrip("/")
+
+
+def files_under(path, exclusions=()):
+    for child in sorted(path.rglob("*")):
+        relative = child.relative_to(path)
+        if relative.parts[0] in exclusions or child.name == ".DS_Store":
+            continue
+        if child.is_symlink():
+            raise ValueError(f"Symbolic links cannot be published: {child}")
+        if child.is_file():
+            yield child, relative.as_posix()
+
+
+def sdk_input(root, toolkit):
+    stamp = read(root / "toolchain.json")
+    if stamp.get("dirty") or any(stamp.get(key) != toolkit[key] for key in ("vertex", "vsdk")):
+        raise ValueError(f"SDK and launcher must use the same clean toolchain: {root}")
+    manifests = [*root.glob("*.vertexsdk"), *root.glob("Apps/*/*.vertexsdk")]
+    if len(manifests) != 1:
+        raise ValueError(f"Expected one public SDK in {root}")
+    path = manifests[0]
+    install = read(path)
+    game_path = PurePosixPath(install["game"]["path"])
+    if (install.get("editorProject") or install.get("projectRoot") or install.get("formatVersion") != 1
+            or install.get("compilerProject") != "Compiler" or install.get("compilerInputs") != "Compiler.inputs.json"
+            or game_path.is_absolute() or ".." in game_path.parts or "\\" in str(game_path)
+            or game_path.parts[0] != "Authoring"):
+        raise ValueError(f"Expected an isolated public SDK: {path}")
+    game = read(path.parent / game_path)
+    if any(game[key] != install["game"][key] for key in ("id", "version")):
+        raise ValueError(f"SDK and authoring profile disagree: {path}")
+    app_id = game["build"]["steamAppId"]
+    if (game["id"], app_id) not in PRODUCTS:
+        raise ValueError(f"Unknown game and Steam distribution in {path}")
+    require_revision(stamp.get(game["id"]))
+    for required in ("Compiler.inputs.json", "Compiler/ProjectSettings/ProjectVersion.txt"):
+        if not (path.parent / required).is_file():
+            raise ValueError(f"Public SDK is missing {required}: {path}")
+    if (path.parent / "developer-source.json").exists():
+        raise ValueError(f"Developer compiler metadata cannot be published: {path}")
+    return path, *PRODUCTS[(game["id"], app_id)], app_id, stamp[game["id"]]
+
+
+def archive(source, output, prefix, license_file):
+    zip_path = output / (prefix + ".zip")
+    unpacked = 0
+    with ZipFile(zip_path, "w", compression=ZIP_DEFLATED, compresslevel=3) as destination:
+        seen = set()
+        for path, name in source:
+            if name.casefold() in seen:
+                raise ValueError(f"Conflicting archive paths: {name}")
+            seen.add(name.casefold())
+            destination.write(path, name)
+            unpacked += path.stat().st_size
+        if "license.txt" not in seen:
+            destination.write(license_file, "LICENSE.txt")
+            unpacked += license_file.stat().st_size
+    sha = digest(zip_path)
+    immutable_path = output / f"{prefix}-{sha}.zip"
+    zip_path.rename(immutable_path)
+    return immutable_path, {"sha256": sha, "bytes": immutable_path.stat().st_size, "unpackedBytes": unpacked}
+
+
+def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, key_packages=()):
+    metadata = read(toolkit_path / "toolchain.json")
+    if metadata.get("dirty") is not False or set(metadata["runtimes"]) != set(RUNTIMES):
+        raise ValueError("Use a clean toolkit that covers all Central platforms.")
+    vertex_version = require_revision(metadata["vertex"])
+    vertex_order = metadata.get("vertexReleaseOrder")
+    vertex_released_at = metadata.get("vertexReleasedAt")
+    if any(type(value) is not int or value <= 0 for value in (vertex_order, vertex_released_at)):
+        raise ValueError("Build Vertex and the SDK toolkit with source release metadata before packaging downloads.")
+    require_revision(metadata["vsdk"])
+    inputs = [sdk_input(path, metadata) for path in sdk_paths]
+    ids = [package_id for _, package_id, _, _, _ in inputs]
+    if len(ids) != len(set(ids)):
+        raise ValueError("Supply one SDK per game and Steam distribution.")
+    if not inputs:
+        raise ValueError("Supply the public SDK for this launcher’s audience.")
+    private_base = destination_url(private_base)
+    public_vertex_base = destination_url(public_vertex_base) if public_vertex_base else None
+    key_packages = set(key_packages)
+    private_ids = set(ids) | ({"vertex"} if not public_vertex_base else set())
+    if key_packages - private_ids:
+        raise ValueError("Key access requires a private package included in this release.")
+    license_file = toolkit_path / "LICENSE.txt"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if output.exists():
+        raise FileExistsError(f"Choose a new release output directory: {output}")
+
+    with tempfile.TemporaryDirectory(prefix="central-release-", dir=output.parent) as temporary:
+        stage = Path(temporary) / "release"
+        steam = stage / "launcher"
+        private = stage / "private"
+        public = stage / "public"
+        private.mkdir(parents=True)
+        public.mkdir()
+        shutil.copytree(toolkit_path / "Launcher", steam / "Launcher")
+        shutil.copy2(license_file, steam / "LICENSE.txt")
+        packages = []
+        private_downloads = []
+
+        def add_policy(package_id, zip_path, app_ids):
+            policy = {"fileName": zip_path.name, "appIds": app_ids}
+            if package_id in key_packages:
+                policy["keyProduct"] = package_id
+            private_downloads.append(policy)
+
+        for runtime in RUNTIMES:
+            launcher = toolkit_path / "Launcher" / runtime
+            central = "VSDK.exe" if runtime == "win-x64" else "VSDK.app/Contents/MacOS/VSDK"
+            if not (launcher / central).is_file():
+                raise ValueError(f"Missing Central executable for {runtime}")
+            editor = toolkit_path / "Editor" / runtime
+            executable = "Vertex.exe" if runtime == "win-x64" else "Vertex.app/Contents/MacOS/Vertex"
+            if not (editor / executable).is_file():
+                raise ValueError(f"Missing Vertex executable for {runtime}")
+            zip_path, archive_info = archive(files_under(editor), public if public_vertex_base else private,
+                                             f"vertex-{runtime}", license_file)
+            base = public_vertex_base or private_base
+            packages.append({
+                "id": "vertex", "name": "Vertex", "version": vertex_version, "runtime": runtime,
+                "releaseOrder": vertex_order, "releasedAt": vertex_released_at,
+                "download": f"{base}/{zip_path.name}", "browserDownload": not public_vertex_base, **archive_info,
+            })
+            if not public_vertex_base:
+                add_policy("vertex", zip_path, sorted({entry[3] for entry in inputs}))
+
+        for path, package_id, name, app_id, version in inputs:
+            zip_path, archive_info = archive(files_under(
+                path.parent, exclusions=("Editor", "Apps", "Launcher", "Libraries", "toolchain.json")),
+                private, package_id, path.parent / "LICENSE.txt" if (path.parent / "LICENSE.txt").is_file() else license_file)
+            add_policy(package_id, zip_path, [app_id])
+            for runtime in RUNTIMES:
+                packages.append({
+                    "id": package_id, "name": name, "version": version, "runtime": runtime,
+                    "download": f"{private_base}/{zip_path.name}", "browserDownload": True,
+                    "sdkManifest": path.name, "vertexVersion": vertex_version, **archive_info,
+                })
+
+        write(steam / "central-library.json", {"formatVersion": 1, "startupUpdates": True, "packages": packages})
+        write(stage / "private-downloads.json", {"packages": private_downloads})
+        stage.rename(output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--toolkit", type=Path, required=True)
+    parser.add_argument("--sdk", type=Path, action="append", required=True,
+                        help="Public SDK distribution produced with this toolkit. Repeat for additional games.")
+    parser.add_argument("--private-download-base", required=True,
+                        help="Nexus HTTPS download route, ending with /central/download.")
+    parser.add_argument("--public-vertex-base",
+                        help="HTTPS directory for Vertex archives approved for public distribution.")
+    parser.add_argument("--key-package", action="append", default=[],
+                        help="Allow Vellocet account keys for a private package ID. Repeat for additional packages.")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    release(args.toolkit, args.sdk, args.private_download_base, args.public_vertex_base, args.output, args.key_package)
+    print(f"Launcher and independent packages ready in {args.output}")
+
+
+if __name__ == "__main__":
+    main()

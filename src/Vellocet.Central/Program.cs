@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Vellocet-Proprietary
 
 using Avalonia;
+using Vellocet.Central.Updates;
 
 namespace Vellocet.Central;
 
@@ -10,10 +11,20 @@ internal static class Program
     private static string? _sdk, _vertex;
     internal static string? Map { get; private set; }
     internal static bool ShowSetup { get; private set; }
-    internal static LauncherService Service(string? manifest = null) => new(new LauncherPaths(AppContext.BaseDirectory, manifest ?? _sdk, _vertex));
+    internal static PackageLibrary Library { get; } = new(AppContext.BaseDirectory, CentralUpdateProtocol.PackagesRoot);
+
+    internal static LauncherService Service(string? manifest = null) =>
+        new(new LauncherPaths(AppContext.BaseDirectory, manifest ?? _sdk, _vertex, Library));
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is [CentralUpdateProtocol.CheckArgument, ..])
+        {
+            if (args is [_, var appId, var applicationDirectory] && Library.IsUpdateAvailable(appId, applicationDirectory))
+                Environment.ExitCode = CentralUpdateProtocol.UpdateAvailable;
+            return;
+        }
+
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] is not ("--sdk" or "--vertex" or "--map")) continue;
@@ -44,6 +55,9 @@ internal static class Program
             }
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
+        foreach (var release in Library.Available.Where(package => package.IsSoftware))
+            CentralUpdateProtocol.RememberLauncher(release.Id, Environment.ProcessPath, replace: false);
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

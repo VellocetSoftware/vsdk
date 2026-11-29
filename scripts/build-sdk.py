@@ -89,6 +89,7 @@ def main():
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
         (stage / "toolchain.json").write_text(json.dumps({
             "vsdk": revision, "vertex": vertex["revision"], "runtimes": RUNTIMES,
+            "vertexReleaseOrder": vertex.get("releaseOrder"), "vertexReleasedAt": vertex.get("releasedAt"),
             "dirty": vertex.get("dirty", False) or bool(subprocess.check_output(
                 ["git", "status", "--porcelain"], cwd=root, text=True))
         }, indent=2) + "\n", encoding="utf-8")
