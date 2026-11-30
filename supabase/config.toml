@@ -1,0 +1,33 @@
+project_id = "vellocet-central"
+
+[auth]
+site_url = "https://central.vellocetsoftware.com/central/account"
+additional_redirect_urls = ["https://central.vellocetsoftware.com/central/account"]
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true
+max_frequency = "1m"
+otp_length = 6
+otp_expiry = 600
+
+[auth.email.template.confirmation]
+subject = "Your Vellocet Central sign-in code"
+content_path = "./supabase/templates/sign-in-code.html"
+
+[auth.email.template.magic_link]
+subject = "Your Vellocet Central sign-in code"
+content_path = "./supabase/templates/sign-in-code.html"
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.mfa.phone]
+template = "Your code is {{ .Code }}"
+
+[auth.sms]
+template = "Your code is {{ .Code }}"
+
+[storage.vector]
+enabled = false

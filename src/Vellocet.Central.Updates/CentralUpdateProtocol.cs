@@ -113,8 +113,19 @@ public static class CentralUpdateProtocol
         WorkingDirectory = Path.GetDirectoryName(executable)!,
     };
 
-    private static bool IsCentralExecutable(string? path) =>
-        path != null && Path.IsPathFullyQualified(path) && File.Exists(path) &&
-        (OperatingSystem.IsWindows() ? Path.GetFileName(path).Equals("VSDK.exe", StringComparison.OrdinalIgnoreCase) :
-            OperatingSystem.IsMacOS() && path.EndsWith("/VSDK.app/Contents/MacOS/VSDK", StringComparison.Ordinal));
+    private static bool IsCentralExecutable(string? path)
+    {
+        if (path == null || !Path.IsPathFullyQualified(path) || !File.Exists(path)) return false;
+
+        if (OperatingSystem.IsWindows())
+        {
+            var name = Path.GetFileName(path);
+            return name.Equals("Vellocet Central.exe", StringComparison.OrdinalIgnoreCase) ||
+                   name.Equals("VSDK.exe", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return OperatingSystem.IsMacOS() &&
+            (path.EndsWith("/Vellocet Central.app/Contents/MacOS/Vellocet Central", StringComparison.Ordinal) ||
+             path.EndsWith("/VSDK.app/Contents/MacOS/VSDK", StringComparison.Ordinal));
+    }
 }

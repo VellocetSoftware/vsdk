@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 RUNTIMES = ("win-x64", "osx-arm64", "osx-x64")
+APP_NAME = "Vellocet Central"
 
 
 def validate_vertex(root):
@@ -37,20 +38,22 @@ def validate_vertex(root):
 
 def publish_launcher(root, destination, runtime):
     windows = runtime == "win-x64"
-    application = destination / "VSDK.app"
+    application = destination / f"{APP_NAME}.app"
     publish = destination if windows else application / "Contents/MacOS"
-    # Preserve the executable paths used by existing game SDK distributions.
     subprocess.run([
         "dotnet", "publish", "src/Vellocet.Central/Vellocet.Central.csproj", "-c", "Release", "-r", runtime,
-        "--self-contained", "true", "-p:DebugType=None", "-p:PublishSingleFile=true", "-p:AssemblyName=VSDK", "-o", str(publish)
+        "--self-contained", "true", "-p:DebugType=None", "-p:PublishSingleFile=true", "-o", str(publish)
     ], cwd=root, check=True)
     for symbol in publish.rglob("*.pdb"):
         symbol.unlink()
-    executable = publish / ("VSDK.exe" if windows else "VSDK")
+    suffix = ".exe" if windows else ""
+    executable = publish / (APP_NAME + suffix)
+    # Keep the managed assembly name stable for Avalonia resource URIs.
+    (publish / ("Vellocet.Central" + suffix)).rename(executable)
     assert executable.is_file() and executable.stat().st_size > 1_000_000, "Expected a bundled Vellocet Central application."
     steamworks_license = root / "vendor/steamworks/LICENSE.md"
     if windows:
-        assert {path.name for path in publish.iterdir()} == {"VSDK.exe", "steam_api64.dll"}, "Unexpected Windows launcher contents."
+        assert {path.name for path in publish.iterdir()} == {executable.name, "steam_api64.dll"}, "Unexpected Windows launcher contents."
         shutil.copy2(steamworks_license, publish / "Steamworks.NET-LICENSE.txt")
         return
     assert not list(publish.rglob("*.dll")), "Managed launcher assemblies must be embedded in the executable."
@@ -59,13 +62,14 @@ def publish_launcher(root, destination, runtime):
     executable.chmod(0o755)
     resources = application / "Contents/Resources"
     resources.mkdir()
-    shutil.copy2(root / "src/Vellocet.Central/Assets/vellocet-logo.icns", resources / "VSDK.icns")
+    icon = APP_NAME + ".icns"
+    shutil.copy2(root / "src/Vellocet.Central/Assets/vellocet-logo.icns", resources / icon)
     shutil.copy2(steamworks_license, resources / "Steamworks.NET-LICENSE.txt")
     with (application / "Contents/Info.plist").open("wb") as output:
         plistlib.dump({
-            "CFBundleIdentifier": "com.vellocet.vsdk", "CFBundleName": "Vellocet Central",
-            "CFBundleDisplayName": "Vellocet Central", "CFBundleExecutable": "VSDK",
-            "CFBundlePackageType": "APPL", "CFBundleIconFile": "VSDK.icns",
+            "CFBundleIdentifier": "com.vellocet.central", "CFBundleName": APP_NAME,
+            "CFBundleDisplayName": APP_NAME, "CFBundleExecutable": executable.name,
+            "CFBundlePackageType": "APPL", "CFBundleIconFile": icon,
             "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1.0.0",
             "NSHighResolutionCapable": True, "NSPrincipalClass": "NSApplication"
         }, output)

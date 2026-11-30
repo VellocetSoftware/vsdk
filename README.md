@@ -108,7 +108,7 @@ python3 scripts/build-sdk.py --vertex ../vertex/artifacts/sdk
 ```
 
 TeamCity's **Tools → Vertex → Build and Validate** supplies the editors and matching
-Unity package and worker libraries. **Tools → VSDK → Build SDK Toolkit** consumes that same-chain editor
+Unity package and worker libraries. **Tools → Vellocet Central → Build SDK Toolkit** consumes that same-chain editor
 artifact and publishes `vsdk-tools.zip`. Grimwar consumes the toolkit and Unity
 package from the same chain, exports its approved content and atomically publishes:
 
@@ -121,8 +121,8 @@ Apps/Grimwar SDK/Compiler/VertexTools/<runtime-id>/
 Apps/Grimwar SDK/Authoring/
 Apps/Vertex/win-x64/Vertex.exe
 Apps/Vertex/osx-<architecture>/Vertex.app/
-Launcher/win-x64/VSDK.exe
-Launcher/osx-<architecture>/VSDK.app/
+Launcher/win-x64/Vellocet Central.exe
+Launcher/osx-<architecture>/Vellocet Central.app/
 toolchain.json
 LICENSE.txt
 ```
@@ -182,11 +182,9 @@ reconnected in Vertex by locating `Apps/Grimwar SDK/Grimwar.vertexsdk` for the m
 The runtimes are `win-x64`, `osx-arm64`, and `osx-x64`. Both desktop tools ship as
 one bundled Windows executable or a signed macOS application with an icon.
 Build the toolkit on macOS, which supplies `codesign`.
-The toolkit keeps the executable paths used by existing Steam app configurations.
-Configure Steam's launch paths as `Launcher/win-x64/VSDK.exe`,
-`Launcher/osx-arm64/VSDK.app`, and `Launcher/osx-x64/VSDK.app`.
-Update the macOS launch entries together with the toolkit release; earlier
-toolkits use loose `VSDK` executables.
+Configure Steam's launch paths as `Launcher/win-x64/Vellocet Central.exe`,
+`Launcher/osx-arm64/Vellocet Central.app`, and `Launcher/osx-x64/Vellocet Central.app`.
+Update each Steam launch entry together with the toolkit release.
 The launcher opens the complete macOS app bundle; setup and resource commands use
 its `Contents/MacOS/Vertex` executable without opening a window.
 `toolchain.json` records the Vertex, Vellocet Central and game source revisions.

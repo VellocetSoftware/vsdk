@@ -26,7 +26,7 @@ class ReleasePackaging(unittest.TestCase):
             write(toolkit / "LICENSE.txt", "license")
             write(toolkit / "toolchain.json", metadata)
             for runtime in packaging.RUNTIMES:
-                launcher = "VSDK.exe" if runtime == "win-x64" else "VSDK.app/Contents/MacOS/VSDK"
+                launcher = "Vellocet Central.exe" if runtime == "win-x64" else "Vellocet Central.app/Contents/MacOS/Vellocet Central"
                 write(toolkit / "Launcher" / runtime / launcher, "launcher")
                 executable = "Vertex.exe" if runtime == "win-x64" else "Vertex.app/Contents/MacOS/Vertex"
                 write(toolkit / "Editor" / runtime / executable, "editor")

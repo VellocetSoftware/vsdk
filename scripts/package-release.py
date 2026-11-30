@@ -155,7 +155,7 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
 
         for runtime in RUNTIMES:
             launcher = toolkit_path / "Launcher" / runtime
-            central = "VSDK.exe" if runtime == "win-x64" else "VSDK.app/Contents/MacOS/VSDK"
+            central = "Vellocet Central.exe" if runtime == "win-x64" else "Vellocet Central.app/Contents/MacOS/Vellocet Central"
             if not (launcher / central).is_file():
                 raise ValueError(f"Missing Central executable for {runtime}")
             editor = toolkit_path / "Editor" / runtime
