@@ -10,7 +10,7 @@ import tempfile
 from urllib.parse import urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile
 
-RUNTIMES = ("win-x64", "osx-arm64", "osx-x64")
+RUNTIMES = ("win-x64", "osx-arm64")
 PRODUCTS = {
     ("com.vellocet.aneurism-iv", 2773280): ("aneurism-iv", "ANEURISM IV SDK"),
     ("com.vellocet.grimwar", 4219460): ("grimwar", "Grimwar SDK"),
@@ -145,7 +145,7 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
         public = stage / "public"
         private.mkdir(parents=True)
         public.mkdir()
-        shutil.copytree(toolkit_path / "Launcher", steam / "Launcher")
+        steam.mkdir()
         shutil.copy2(license_file, steam / "LICENSE.txt")
         packages = []
         private_downloads = []
@@ -161,6 +161,7 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
             central = "Vellocet Central.exe" if runtime == "win-x64" else "Vellocet Central.app/Contents/MacOS/Vellocet Central"
             if not (launcher / central).is_file():
                 raise ValueError(f"Missing Central executable for {runtime}")
+            shutil.copytree(launcher, steam / "Launcher" / runtime)
             editor = toolkit_path / "Editor" / runtime
             executable = "Vertex.exe" if runtime == "win-x64" else "Vertex.app/Contents/MacOS/Vertex"
             if not (editor / executable).is_file():
@@ -205,6 +206,8 @@ def merge_catalogs(paths, private_base):
         for record in catalog["packages"]:
             package = dict(record)
             runtime = package["runtime"]
+            if runtime == "osx-x64":
+                continue
             package_id = package["id"]
             if runtime not in RUNTIMES or not re.fullmatch("[a-z][a-z0-9-]{0,47}", package_id):
                 raise ValueError(f"Invalid package identifier or runtime in {path}")

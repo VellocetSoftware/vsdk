@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 
-RUNTIMES = ("win-x64", "osx-arm64", "osx-x64")
+RUNTIMES = ("win-x64", "osx-arm64")
 APP_NAME = "Vellocet Central"
 
 
@@ -87,9 +87,9 @@ def main():
     artifacts.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="sdk-", dir=artifacts) as temporary:
         stage = Path(temporary) / "tools"
-        shutil.copytree(args.vertex / "Editor", stage / "Editor")
         shutil.copytree(args.vertex / "Libraries", stage / "Libraries")
         for runtime in RUNTIMES:
+            shutil.copytree(args.vertex / "Editor" / runtime, stage / "Editor" / runtime)
             publish_launcher(root, stage / "Launcher" / runtime, runtime)
             if runtime.startswith("osx-"):
                 (stage / "Editor" / runtime / "Vertex.app/Contents/MacOS/Vertex").chmod(0o755)

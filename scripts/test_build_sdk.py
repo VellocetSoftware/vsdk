@@ -41,7 +41,7 @@ class ToolkitCheck(unittest.TestCase):
                 build.validate_vertex(root)
             icon.write_bytes(b"icon")
             # Flattening a macOS app must no longer produce a distributable toolkit.
-            loose = root / "Editor/osx-x64/Vertex"
+            loose = root / "Editor/osx-arm64/Vertex"
             executable.rename(loose)
             with self.assertRaisesRegex(ValueError, "Missing Vertex executable"):
                 build.validate_vertex(root)

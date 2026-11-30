@@ -51,7 +51,9 @@ class ReleasePackaging(unittest.TestCase):
                              {(214, 1750000000)})
             permissions = packaging.read(output / "private-downloads.json")["packages"]
             self.assertEqual([item["appIds"] for item in permissions], [[4617740]])
-            self.assertEqual(len(catalog), 6)
+            self.assertEqual({(p["id"], p["runtime"]) for p in catalog},
+                             {(product, runtime) for product in ("vertex", "grimwar-playtest")
+                              for runtime in ("win-x64", "osx-arm64")})
             for package in catalog:
                 directory = "private" if package["browserDownload"] else "public"
                 archive = output / directory / package["download"].rsplit("/", 1)[-1]
@@ -73,20 +75,22 @@ class ReleasePackaging(unittest.TestCase):
             self.assertEqual({(p["releaseOrder"], p["releasedAt"]) for p in gated_catalog if p["id"] == "vertex"},
                              {(214, 1750000000)})
             gated = packaging.read(root / "gated/private-downloads.json")["packages"]
-            self.assertEqual(len(gated), 4)
+            self.assertEqual(len(gated), 3)
             self.assertTrue(all(package["appIds"] == [4617740] for package in gated))
             self.assertTrue(all("keyProduct" not in package for package in gated))
             packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "keyed",
                               key_packages=["vertex", "grimwar-playtest"])
             keyed = packaging.read(root / "keyed/private-downloads.json")["packages"]
-            self.assertEqual([package["keyProduct"] for package in keyed], ["vertex"] * 3 + ["grimwar-playtest"])
+            self.assertEqual([package["keyProduct"] for package in keyed], ["vertex"] * 2 + ["grimwar-playtest"])
             self.assertTrue(all(package["appIds"] == [4617740] for package in keyed))
 
             duplicate_catalog = root / "repeat.json"
-            write(duplicate_catalog, packaging.read(root / "gated/launcher/central-library.json"))
+            old_catalog = packaging.read(root / "gated/launcher/central-library.json")
+            old_catalog["packages"].append(dict(old_catalog["packages"][0], runtime="osx-x64"))
+            write(duplicate_catalog, old_catalog)
             shared = packaging.merge_catalogs([root / "gated/launcher/central-library.json", duplicate_catalog],
                                               "https://central.example/central/download")
-            self.assertEqual(len(shared["packages"]), 6)
+            self.assertEqual(len(shared["packages"]), 4)
             self.assertTrue(all(p["download"].startswith("https://central.example/") for p in shared["packages"]))
             incompatible = packaging.read(duplicate_catalog)
             incompatible["packages"][0]["name"] = "Conflicting Vertex release"

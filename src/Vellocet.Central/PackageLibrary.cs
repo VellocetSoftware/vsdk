@@ -68,8 +68,9 @@ internal sealed class PackageLibrary
             var catalog = Read<PackageCatalog>(path);
             if (catalog.FormatVersion != 1 || catalog.Packages is null)
                 throw new InvalidDataException("Update Vellocet Central to read this download catalog.");
-            foreach (var package in catalog.Packages) Validate(package);
-            Available = catalog.Packages.Where(package => package.Runtime == Runtime).ToArray();
+            Available = catalog.Packages.Where(package => package.Runtime == Runtime &&
+                package.Runtime is "win-x64" or "osx-arm64").ToArray();
+            foreach (var package in Available) Validate(package);
             if (Available.Select(package => package.Id).Distinct(StringComparer.Ordinal).Count() != Available.Length)
                 throw new InvalidDataException("The download catalog lists more than one release for a package.");
         }
@@ -278,7 +279,7 @@ internal sealed class PackageLibrary
     {
         if (package is null || string.IsNullOrWhiteSpace(package.Name) ||
             !Regex.IsMatch(package.Id ?? "", "^[a-z][a-z0-9-]{0,47}$", RegexOptions.CultureInvariant) ||
-            string.IsNullOrWhiteSpace(package.Version) || package.Runtime is not ("win-x64" or "osx-arm64" or "osx-x64") ||
+            string.IsNullOrWhiteSpace(package.Version) || package.Runtime is not ("win-x64" or "osx-arm64") ||
             (package.ReleaseOrder != null && (package.ReleaseOrder <= 0 || package.ReleasedAt is null or <= 0)) ||
             package.Bytes <= 0 || package.UnpackedBytes <= 0 || package.Sha256 is not { Length: 64 } ||
             !package.Sha256.All(Uri.IsHexDigit) || package.Download is not { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0 } ||

@@ -179,11 +179,11 @@ Central displays the optional `library-icon.png` next to each SDK manifest. The 
 When upgrading a flat installation, maps pinned to its previous manifest can be
 reconnected in Vertex by locating `Apps/Grimwar SDK/Grimwar.vxsdk` for the missing connection.
 
-The runtimes are `win-x64`, `osx-arm64`, and `osx-x64`. Both desktop tools ship as
+The runtimes are `win-x64` and `osx-arm64`. Both desktop tools ship as
 one bundled Windows executable or a signed macOS application with an icon.
 Build the toolkit on macOS, which supplies `codesign`.
-Configure Steam's launch paths as `Launcher/win-x64/Vellocet Central.exe`,
-`Launcher/osx-arm64/Vellocet Central.app`, and `Launcher/osx-x64/Vellocet Central.app`.
+Configure Steam's launch paths as `Launcher/win-x64/Vellocet Central.exe` and
+`Launcher/osx-arm64/Vellocet Central.app`.
 Update each Steam launch entry together with the toolkit release.
 The launcher opens the complete macOS app bundle; setup and resource commands use
 its `Contents/MacOS/Vertex` executable without opening a window.

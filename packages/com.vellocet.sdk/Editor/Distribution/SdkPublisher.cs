@@ -20,6 +20,16 @@ namespace Vellocet.Sdk.Editor.Distribution
     /// <summary>One self-contained SDK compiler and authoring catalog. Never distributes the game project.</summary>
     public abstract class SdkPublisher
     {
+        private static readonly string[] SupportedRuntimes = { "win-x64", "osx-arm64" };
+
+        internal static string HostRuntime => Application.platform switch
+        {
+            RuntimePlatform.WindowsEditor => "win-x64",
+            RuntimePlatform.OSXEditor when System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                System.Runtime.InteropServices.Architecture.Arm64 => "osx-arm64",
+            _ => throw new PlatformNotSupportedException("SDK tools require Windows x64 or an Apple silicon Mac.")
+        };
+
         protected abstract string GamePackage { get; }
         protected abstract VertexAssetCatalogProfile EnsureAssetProfile();
         protected abstract GameProfile ExportGameProfile(VertexAssetCatalogProfile profile, string destination);
@@ -135,8 +145,7 @@ namespace Vellocet.Sdk.Editor.Distribution
                     if (toolsRoot == null)
                     {
                         // Local preparation uses the same installed host compiler as game map compilation.
-                        var runtime = Application.platform == RuntimePlatform.WindowsEditor ? "win-x64" :
-                            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "osx-arm64" : "osx-x64";
+                        var runtime = HostRuntime;
                         var host = Path.GetFullPath(Path.Combine("StereoformTools", runtime));
                         if (!File.Exists(Path.Combine(host, "Stereoform.Compiler" + (Application.platform == RuntimePlatform.WindowsEditor ? ".exe" : ""))))
                             throw new FileNotFoundException("Install the matching Stereoform host compiler before preparing the developer SDK: " + host);
@@ -148,7 +157,8 @@ namespace Vellocet.Sdk.Editor.Distribution
                         var audioBuild = JObject.Parse(File.ReadAllText(Path.Combine(audioInputs, "runtime-build.json")));
                         if ((int)audioBuild["abi"] != 2) throw new InvalidDataException("Incompatible Stereoform SDK artifact.");
                         toolchain["stereoform"] = audioBuild["revision"];
-                        CopyTree(Path.Combine(audioInputs, "Compiler"), compiler + "/StereoformTools");
+                        foreach (var runtime in SupportedRuntimes)
+                            CopyTree(Path.Combine(audioInputs, "Compiler", runtime), compiler + "/StereoformTools/" + runtime);
                     }
                     File.Copy("ProjectSettings/AudioManager.asset", compiler + "/ProjectSettings/AudioManager.asset");
                 }
@@ -173,8 +183,11 @@ namespace Vellocet.Sdk.Editor.Distribution
                 // Developer preparation needs the compiler, not copies of every desktop distribution.
                 if (toolsRoot != null)
                 {
-                    CopyTree(Path.Combine(toolsRoot, "Editor"), stage + "/Apps/Vertex");
-                    CopyTree(Path.Combine(toolsRoot, "Launcher"), stage + "/Launcher");
+                    foreach (var runtime in SupportedRuntimes)
+                    {
+                        CopyTree(Path.Combine(toolsRoot, "Editor", runtime), stage + "/Apps/Vertex/" + runtime);
+                        CopyTree(Path.Combine(toolsRoot, "Launcher", runtime), stage + "/Launcher/" + runtime);
+                    }
                 }
                 File.WriteAllText(stage + "/toolchain.json", toolchain.ToString());
 
@@ -212,11 +225,11 @@ namespace Vellocet.Sdk.Editor.Distribution
 
         internal static void ValidateTools(string toolsRoot)
         {
-            foreach (var runtime in new[] { "win-x64", "osx-arm64", "osx-x64" })
+            foreach (var runtime in SupportedRuntimes)
             foreach (var tool in new[]
                      {
                          "Editor/" + runtime + (runtime == "win-x64" ? "/Vertex.exe" : "/Vertex.app/Contents/MacOS/Vertex"),
-                         "Launcher/" + runtime + (runtime == "win-x64" ? "/VSDK.exe" : "/VSDK.app/Contents/MacOS/VSDK")
+                         "Launcher/" + runtime + (runtime == "win-x64" ? "/Vellocet Central.exe" : "/Vellocet Central.app/Contents/MacOS/Vellocet Central")
                      })
             {
                 var path = Path.Combine(toolsRoot, tool);
