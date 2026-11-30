@@ -77,15 +77,24 @@ internal sealed class LauncherPaths
     }
 
     private static string[] LibraryManifests(string library) =>
-        Directory.EnumerateDirectories(library).SelectMany(folder => Directory.GetFiles(folder, "*.vertexsdk"))
+        Directory.EnumerateDirectories(library).SelectMany(folder => SdkManifests(folder))
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
     private static string[] LocalManifests(string directory)
     {
-        var manifests = Directory.GetFiles(directory, "*.vertexsdk").ToList();
+        var manifests = SdkManifests(directory).ToList();
         var workspace = Path.Combine(directory, "Vertex");
-        if (Directory.Exists(workspace)) manifests.AddRange(Directory.GetFiles(workspace, "*.vertexsdk"));
+        if (Directory.Exists(workspace)) manifests.AddRange(SdkManifests(workspace));
         return manifests.ToArray();
+    }
+
+    private static IEnumerable<string> SdkManifests(string directory)
+    {
+        var files = Directory.EnumerateFiles(directory).ToArray();
+        var canonical = files.Where(file => file.EndsWith(".vxsdk", StringComparison.OrdinalIgnoreCase)).ToArray();
+        var names = canonical.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return canonical.Concat(files.Where(file => file.EndsWith(".vertexsdk", StringComparison.OrdinalIgnoreCase) &&
+                                                    !names.Contains(Path.GetFileNameWithoutExtension(file))));
     }
 
     public string[] Manifests { get; }

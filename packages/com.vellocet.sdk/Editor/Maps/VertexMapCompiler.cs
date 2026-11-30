@@ -32,10 +32,13 @@ namespace Vellocet.Sdk.Editor.Maps
             VertexBakePolicy.Validate(job.Game.Baking);
             map ??= MapAsset.Deserialize(File.ReadAllBytes(pathFor(job.Map)));
             var catalog = VertexEntityCatalogExporter.Create();
-            var authored = EntityCatalog.Deserialize(ProfileFiles.Read(pathFor("VertexJob/Catalogs/" + catalog.SdkId + ".vertexentities")));
+            var catalogPath = "VertexJob/Catalogs/" + catalog.SdkId;
+            var jsonPath = pathFor(catalogPath + ".entities.json");
+            var authored = EntityCatalog.Deserialize(ProfileFiles.Read(File.Exists(jsonPath)
+                ? jsonPath : pathFor(catalogPath + ".vertexentities")));
             if (EntityContractDifference(authored, catalog, map) is { } difference)
             {
-                var installedPath = pathFor("VertexJob/installed.vertexentities");
+                var installedPath = pathFor("VertexJob/installed.entities.json");
                 File.WriteAllBytes(installedPath, catalog.Serialize());
                 throw new InvalidDataException("The authoring entity catalog differs from the installed SDK: " + difference +
                     ". Export the game profile from this Unity checkout and reload project resources in Vertex. Installed catalog: " + installedPath);

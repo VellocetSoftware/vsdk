@@ -85,7 +85,9 @@ namespace Vellocet.Sdk.Editor.Maps
             compiled.Receipt.compiledSceneHash = MapCompileSession.ComputeFileSha256(compiled.CompiledScenePath);
             compiled.Receipt.passes = compiled.Receipt.passes.Append(new MapCompilationReceipt.CompilePassRecord
             { name = "externalize-installed-assets", status = "ok", message = "Installed assets use runtime bindings; owned geometry keeps shared identity." }).ToArray();
-            var project = ProjectProfile.Deserialize(ProfileFiles.Read(context.PathFor("VertexJob/Project.vertexproject")));
+            var projectPath = context.PathFor("VertexJob/project.json");
+            var project = ProjectProfile.Deserialize(ProfileFiles.Read(File.Exists(projectPath)
+                ? projectPath : context.PathFor("VertexJob/Project.vertexproject")));
             // The SDK exports outside Unity projects. Keep its staging sibling private to this job,
             // then move only the verified package into the retained job output.
             var staging = context.Root + ".package-" + Guid.NewGuid().ToString("N");

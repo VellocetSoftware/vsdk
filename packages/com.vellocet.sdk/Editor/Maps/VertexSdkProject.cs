@@ -13,11 +13,14 @@ namespace Vellocet.Sdk.Editor.Maps
     [InitializeOnLoad]
     public static class VertexSdkProject
     {
-        public const string GamePath = "ProjectSettings/VertexGame.vertexgame";
+        public const string GamePath = "ProjectSettings/vertex-game.json";
+        private const string LegacyGamePath = "ProjectSettings/VertexGame.vertexgame";
+        private static string PublishedGamePath => File.Exists(GamePath) ? GamePath : LegacyGamePath;
+
         static VertexSdkProject()
         {
-            if (!File.Exists(GamePath)) return;
-            var game = GameProfile.Load(GamePath);
+            if (!File.Exists(PublishedGamePath)) return;
+            var game = GameProfile.Load(PublishedGamePath);
             VertexSdkRegistry.RegisterCompiler(game.Id, game.Version, Compile);
         }
 
@@ -29,7 +32,7 @@ namespace Vellocet.Sdk.Editor.Maps
 
         public static void Prepare()
         {
-            if (!File.Exists(GamePath)) throw new InvalidDataException("This is not a published Vertex SDK compiler project.");
+            if (!File.Exists(PublishedGamePath)) throw new InvalidDataException("This is not a published Vertex SDK compiler project.");
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/VertexSdk/Rendering/Pipeline.asset");
             if (!pipeline) throw new InvalidDataException("The SDK is missing its published render pipeline. Reinstall the SDK.");
             GraphicsSettings.defaultRenderPipeline = pipeline;

@@ -7,7 +7,7 @@ cache and registers the game in Vertex. The launcher offers
 map authoring and the standalone resource types supplied by the game SDK. Modders
 do not create an engine project or copy package paths.
 
-Create or open `.vertex` maps in Vertex. **Play in Game** compiles the current map,
+Create or open `.vxmap` maps in Vertex. **Play in Game** compiles the current map,
 installs its add-on and launches the installed game. **Export add-on** creates a
 package for distribution. Grimwar's public SDK contains no private gameplay source
 and offers no game playback in Unity. Its developers instead connect the private
@@ -17,7 +17,7 @@ game checkout through Unity's **Tools → Vellocet → SDK → Open Vertex Map E
 These choices come from the game's profile and SDK connection. Studios can expose
 an editor project publicly when their game permits it. The library lists SDK manifests
 from each direct child of `Apps/`. For older distributions and development checkouts it also discovers a
-`.vertexsdk` beside or above the launcher, including a repository's `Vertex/`
+`.vxsdk` beside or above the launcher, including a repository's `Vertex/`
 folder. `--sdk` accepts a manifest, the `Vertex/` folder, or the repository root;
 select a manifest explicitly when several exist. Developer connections use a local
 editor selected with `--vertex`.
@@ -85,12 +85,12 @@ use the same source format and SDK validator as their standalone equivalents.
 ```sh
 dotnet build Vellocet.Central.slnx -c Release
 python3 -m unittest discover -s scripts -p 'test_*.py'
-dotnet run --project src/Vellocet.Central -c Release -- --sdk /path/to/Game.vertexsdk
+dotnet run --project src/Vellocet.Central -c Release -- --sdk /path/to/Game.vxsdk
 # Check distribution files without opening a window:
-dotnet run --project src/Vellocet.Central -c Release -- --check --sdk /path/to/Game.vertexsdk
+dotnet run --project src/Vellocet.Central -c Release -- --check --sdk /path/to/Game.vxsdk
 ```
 
-`--vertex /path/to/Vertex` (or `/path/to/Vertex.app` on macOS) selects a local editor build. `--map /path/to/Map.vertex`
+`--vertex /path/to/Vertex` (or `/path/to/Vertex.app` on macOS) selects a local editor build. `--map /path/to/Map.vxmap`
 opens a map after setup; `--setup` reopens setup even when already configured.
 Unity users install and activate the version named by their profile through Unity
 Hub, including the build module for their target platform. Setup detects standard
@@ -113,7 +113,7 @@ artifact and publishes `vsdk-tools.zip`. Grimwar consumes the toolkit and Unity
 package from the same chain, exports its approved content and atomically publishes:
 
 ```text
-Apps/Grimwar SDK/Grimwar.vertexsdk
+Apps/Grimwar SDK/Grimwar.vxsdk
 Apps/Grimwar SDK/library-icon.png
 Apps/Grimwar SDK/Compiler.inputs.json
 Apps/Grimwar SDK/Compiler/
@@ -177,7 +177,7 @@ uses the same private download flow as the game extensions.
 The Grimwar SDK Steam depot includes Central, Vertex and the Grimwar SDK together. Steam installs and updates all three. Each game SDK owns its profile, authoring assets and compiler under its own directory in `Apps/`.
 Central displays the optional `library-icon.png` next to each SDK manifest. The exporter takes it from the game repository’s `Vertex/library-icon.png`.
 When upgrading a flat installation, maps pinned to its previous manifest can be
-reconnected in Vertex by locating `Apps/Grimwar SDK/Grimwar.vertexsdk` for the missing connection.
+reconnected in Vertex by locating `Apps/Grimwar SDK/Grimwar.vxsdk` for the missing connection.
 
 The runtimes are `win-x64`, `osx-arm64`, and `osx-x64`. Both desktop tools ship as
 one bundled Windows executable or a signed macOS application with an icon.

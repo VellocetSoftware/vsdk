@@ -63,6 +63,11 @@ class ReleasePackaging(unittest.TestCase):
                         self.assertNotIn("Editor/legacy.txt", opened.namelist())
                         self.assertEqual(package["vertexVersion"], metadata["vertex"])
 
+            (sdk / "Grimwar.vertexsdk").rename(sdk / "Grimwar.vxsdk")
+            (sdk / "Authoring/Grimwar.vertexgame").rename(sdk / "Authoring/game.json")
+            current = packaging.read(sdk / "Grimwar.vxsdk")
+            current["game"]["path"] = "Authoring/game.json"
+            write(sdk / "Grimwar.vxsdk", current)
             packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "gated")
             gated_catalog = packaging.read(root / "gated/launcher/central-library.json")["packages"]
             self.assertEqual({(p["releaseOrder"], p["releasedAt"]) for p in gated_catalog if p["id"] == "vertex"},

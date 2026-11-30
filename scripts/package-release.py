@@ -62,7 +62,10 @@ def sdk_input(root, toolkit):
     stamp = read(root / "toolchain.json")
     if stamp.get("dirty") or any(stamp.get(key) != toolkit[key] for key in ("vertex", "vsdk")):
         raise ValueError(f"SDK and launcher must use the same clean toolchain: {root}")
-    manifests = [*root.glob("*.vertexsdk"), *root.glob("Apps/*/*.vertexsdk")]
+    manifests = [*root.glob("*.vxsdk"), *root.glob("Apps/*/*.vxsdk")]
+    canonical = {path.with_suffix("") for path in manifests}
+    manifests.extend(path for path in (*root.glob("*.vertexsdk"), *root.glob("Apps/*/*.vertexsdk"))
+                     if path.with_suffix("") not in canonical)
     if len(manifests) != 1:
         raise ValueError(f"Expected one public SDK in {root}")
     path = manifests[0]

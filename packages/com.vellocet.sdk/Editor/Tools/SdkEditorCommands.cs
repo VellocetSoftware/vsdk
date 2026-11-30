@@ -50,7 +50,7 @@ namespace Vellocet.Sdk.Editor.Tools
         {
             EditorCommandState.RequireEdit();
             var export = SdkHost.Actions?.ExportGameProfile ?? throw new InvalidOperationException("Game profile export is not registered.");
-            var path = EditorUtility.SaveFilePanel("Export game profile", "", SdkGame.Current.DisplayName + ".vertexgame", "vertexgame");
+            var path = EditorUtility.SaveFilePanel("Export game profile", "", "game", "json");
             if (!string.IsNullOrEmpty(path)) export(path);
         }
 

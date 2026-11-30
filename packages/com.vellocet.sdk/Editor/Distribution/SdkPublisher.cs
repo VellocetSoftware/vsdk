@@ -32,7 +32,7 @@ namespace Vellocet.Sdk.Editor.Distribution
         public string PrepareDeveloper(Action<string> progress = null)
         {
             var output = DistributionRoot + "/DeveloperSDK";
-            var manifest = SdkArtifactPathUtility.ToAbsolutePath(output + "/" + SdkGame.Current.DisplayName.Replace(' ', '_') + ".vertexsdk");
+            var manifest = SdkArtifactPathUtility.ToAbsolutePath(output + "/" + SdkGame.Current.DisplayName.Replace(' ', '_') + VertexFileNames.Sdk);
             var stamp = Path.Combine(Path.GetDirectoryName(manifest), "developer-source.json");
             progress?.Invoke("Checking the add-on compiler inputs…");
             var fingerprint = DeveloperFingerprint();
@@ -157,10 +157,11 @@ namespace Vellocet.Sdk.Editor.Distribution
 
                 Directory.CreateDirectory(compiler + "/Assets/CustomContent");
                 File.WriteAllText(compiler + "/Assets/CustomContent/.keep", "");
-                var gamePath = sdkRoot + "/Authoring/" + name + ".vertexgame";
+                var gamePath = sdkRoot + "/Authoring/game.json";
                 Directory.CreateDirectory(Path.GetDirectoryName(gamePath));
                 progress?.Invoke("Publishing compiler authoring catalogs…");
                 var game = ExportGameProfile(profile, gamePath);
+                game.Build.JsonBuildMetadata = true;
                 if (toolsRoot != null) game.Build.EditorSaveLabel = null;
                 PrepareCompiler(compiler, game);
                 WriteAssetProfile(profile, compiler);
@@ -183,9 +184,9 @@ namespace Vellocet.Sdk.Editor.Distribution
                         Bytes = new FileInfo(path).Length, Sha256 = Hash(path) }).OrderBy(file => file.Path, StringComparer.Ordinal).ToArray() };
                 inventory.Validate();
                 File.WriteAllBytes(sdkRoot + "/Compiler.inputs.json", BuildProtocol.Serialize(inventory));
-                File.WriteAllBytes(sdkRoot + "/" + name + ".vertexsdk", new SdkInstallation
+                File.WriteAllBytes(sdkRoot + "/" + name + VertexFileNames.Sdk, new SdkInstallation
                 {
-                    Game = new ProfileReference { Id = game.Id, Version = game.Version, Path = "Authoring/" + name + ".vertexgame" },
+                    Game = new ProfileReference { Id = game.Id, Version = game.Version, Path = "Authoring/game.json" },
                     CompilerProject = "Compiler", CompilerInputs = "Compiler.inputs.json",
                     ResourceTools = ResourceTools
                 }.Serialize());
