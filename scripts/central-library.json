@@ -1,0 +1,110 @@
+{
+  "formatVersion": 1,
+  "startupUpdates": true,
+  "packages": [
+    {
+      "id": "vertex",
+      "name": "Vertex",
+      "version": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "runtime": "win-x64",
+      "releaseOrder": 238,
+      "releasedAt": 1795999004,
+      "download": "https://central.vellocetsoftware.com/central/download/vertex-win-x64-d34e89d1ddebffc53ce4b778e999500a620a60e2541a89287333bc3928d73819.zip",
+      "browserDownload": true,
+      "sha256": "d34e89d1ddebffc53ce4b778e999500a620a60e2541a89287333bc3928d73819",
+      "bytes": 47351808,
+      "unpackedBytes": 52764105
+    },
+    {
+      "id": "vertex",
+      "name": "Vertex",
+      "version": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "runtime": "osx-arm64",
+      "releaseOrder": 238,
+      "releasedAt": 1795999004,
+      "download": "https://central.vellocetsoftware.com/central/download/vertex-osx-arm64-c92ee6f7a2abd5ff8099506bcb5ec313ad161b77313274c673f24b1114867008.zip",
+      "browserDownload": true,
+      "sha256": "c92ee6f7a2abd5ff8099506bcb5ec313ad161b77313274c673f24b1114867008",
+      "bytes": 49400800,
+      "unpackedBytes": 119412341
+    },
+    {
+      "id": "aneurism-iv",
+      "name": "ANEURISM IV SDK",
+      "version": "3c346d75f2f94d9244d3e0407c9fe606ad20a7fd",
+      "runtime": "win-x64",
+      "download": "https://central.vellocetsoftware.com/central/download/aneurism-iv-f0a47bf4bcaa1c87d19eac1e077f4acbd33a171b6039e55094d545ba527b59e1.zip",
+      "browserDownload": true,
+      "sdkManifest": "ANEURISM_IV.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "sha256": "f0a47bf4bcaa1c87d19eac1e077f4acbd33a171b6039e55094d545ba527b59e1",
+      "bytes": 878163992,
+      "unpackedBytes": 2189557434
+    },
+    {
+      "id": "aneurism-iv",
+      "name": "ANEURISM IV SDK",
+      "version": "3c346d75f2f94d9244d3e0407c9fe606ad20a7fd",
+      "runtime": "osx-arm64",
+      "download": "https://central.vellocetsoftware.com/central/download/aneurism-iv-f0a47bf4bcaa1c87d19eac1e077f4acbd33a171b6039e55094d545ba527b59e1.zip",
+      "browserDownload": true,
+      "sdkManifest": "ANEURISM_IV.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "sha256": "f0a47bf4bcaa1c87d19eac1e077f4acbd33a171b6039e55094d545ba527b59e1",
+      "bytes": 878163992,
+      "unpackedBytes": 2189557434
+    },
+    {
+      "id": "grimwar",
+      "name": "Grimwar SDK",
+      "version": "d4977990f2ce6482cc6bb64ae1f8c42eeaa6c462",
+      "runtime": "win-x64",
+      "sdkManifest": "Grimwar.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "browserDownload": true,
+      "sha256": "8aa97fd4c901710062eb1b5387d1af294e68fb072ab28a126c01e2c35334ec64",
+      "bytes": 1454135432,
+      "unpackedBytes": 1965695614,
+      "download": "https://central.vellocetsoftware.com/central/download/grimwar-8aa97fd4c901710062eb1b5387d1af294e68fb072ab28a126c01e2c35334ec64.zip"
+    },
+    {
+      "id": "grimwar",
+      "name": "Grimwar SDK",
+      "version": "d4977990f2ce6482cc6bb64ae1f8c42eeaa6c462",
+      "runtime": "osx-arm64",
+      "sdkManifest": "Grimwar.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "browserDownload": true,
+      "sha256": "8aa97fd4c901710062eb1b5387d1af294e68fb072ab28a126c01e2c35334ec64",
+      "bytes": 1454135432,
+      "unpackedBytes": 1965695614,
+      "download": "https://central.vellocetsoftware.com/central/download/grimwar-8aa97fd4c901710062eb1b5387d1af294e68fb072ab28a126c01e2c35334ec64.zip"
+    },
+    {
+      "id": "grimwar-playtest",
+      "name": "Grimwar SDK",
+      "version": "d4977990f2ce6482cc6bb64ae1f8c42eeaa6c462",
+      "runtime": "win-x64",
+      "download": "https://central.vellocetsoftware.com/central/download/grimwar-playtest-5c12f485a77e6a877177377c5fe490061ee7719f3ad72ce83958cd9158e0a6f6.zip",
+      "browserDownload": true,
+      "sdkManifest": "Grimwar.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "sha256": "5c12f485a77e6a877177377c5fe490061ee7719f3ad72ce83958cd9158e0a6f6",
+      "bytes": 1454131368,
+      "unpackedBytes": 1965691027
+    },
+    {
+      "id": "grimwar-playtest",
+      "name": "Grimwar SDK",
+      "version": "d4977990f2ce6482cc6bb64ae1f8c42eeaa6c462",
+      "runtime": "osx-arm64",
+      "download": "https://central.vellocetsoftware.com/central/download/grimwar-playtest-5c12f485a77e6a877177377c5fe490061ee7719f3ad72ce83958cd9158e0a6f6.zip",
+      "browserDownload": true,
+      "sdkManifest": "Grimwar.vertexsdk",
+      "vertexVersion": "9ac87fd1cd8009d87bdaa18cf1c6ed0aa3a0ff14",
+      "sha256": "5c12f485a77e6a877177377c5fe490061ee7719f3ad72ce83958cd9158e0a6f6",
+      "bytes": 1454131368,
+      "unpackedBytes": 1965691027
+    }
+  ]
+}

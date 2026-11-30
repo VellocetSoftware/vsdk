@@ -4,6 +4,7 @@
 using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
@@ -22,6 +23,7 @@ internal sealed record LibraryItem(
     public bool CanOpen => Entry != null;
     public bool CanInstall => Release != null && (!CanOpen || Installed != null &&
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
+    public bool HasUpdate => CanInstall && CanOpen;
     public bool CanAct => CanOpen || CanInstall;
     public bool UsesFallbackIcon => Icon == null;
     public string ActionLabel => CanInstall ? CanOpen ? "Update" : "Install" : CanOpen ? "Open" : "Unavailable";
@@ -59,14 +61,34 @@ public partial class LibraryWindow : Window
         Navigation.SelectionChanged += (_, _) => ShowPage();
         Navigation.SelectedIndex = 0;
         Refresh();
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
+        poll.Tick += RefreshCatalog;
+        Opened += (_, _) => poll.Start();
+        Opened += RefreshCatalog;
+        Activated += RefreshCatalog;
         if (Program.Library.Notice is { } notice) ShowStatus(notice);
         Closed += (_, _) =>
         {
+            poll.Stop();
             _closed = true;
             _install?.Cancel();
             _vertexIcon.Dispose();
             foreach (var sdk in _sdks) sdk.Icon?.Dispose();
         };
+    }
+
+    private bool _refreshing;
+    private DateTime _lastCheck;
+    private async void RefreshCatalog(object? sender, EventArgs args)
+    {
+        if (_refreshing || _closed || DateTime.UtcNow - _lastCheck < TimeSpan.FromSeconds(30)) return;
+        _refreshing = true;
+        try
+        {
+            if (await Program.Library.RefreshCatalogAsync() && !_closed) Refresh();
+            _lastCheck = DateTime.UtcNow;
+        }
+        finally { _refreshing = false; }
     }
 
     private void Refresh()
@@ -105,6 +127,8 @@ public partial class LibraryWindow : Window
 
         var previous = _sdks;
         _sdks = sdks.ToArray();
+        AppsUpdates.IsVisible = _software.Any(item => item.HasUpdate);
+        ExtensionsUpdates.IsVisible = _sdks.Any(item => item.HasUpdate);
         ShowPage();
         foreach (var sdk in previous) sdk.Icon?.Dispose();
     }

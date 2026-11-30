@@ -80,8 +80,20 @@ def publish_launcher(root, destination, runtime):
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vertex", required=True, type=Path, help="Vertex SDK inputs containing Editor/ and vertex-build.json")
+    parser.add_argument("--launcher-only", action="store_true")
+    parser.add_argument("--vertex", type=Path, help="Vertex SDK inputs containing Editor/ and vertex-build.json")
     args = parser.parse_args()
+    if args.launcher_only:
+        destination = root / "artifacts/central"
+        if destination.exists():
+            shutil.rmtree(destination)
+        for runtime in RUNTIMES:
+            publish_launcher(root, destination / "Launcher" / runtime, runtime)
+        shutil.copy2(root / "LICENSE.txt", destination)
+        shutil.copy2(root / "scripts/central-library.json", destination)
+        return
+    if args.vertex is None:
+        parser.error("Specify --vertex or --launcher-only")
     vertex = validate_vertex(args.vertex)
     artifacts = root / "artifacts"
     artifacts.mkdir(exist_ok=True)

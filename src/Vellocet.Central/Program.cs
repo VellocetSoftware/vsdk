@@ -20,8 +20,12 @@ internal static class Program
     {
         if (args is [CentralUpdateProtocol.CheckArgument, ..])
         {
-            if (args is [_, var appId, var applicationDirectory] && Library.IsUpdateAvailable(appId, applicationDirectory))
-                Environment.ExitCode = CentralUpdateProtocol.UpdateAvailable;
+            if (args is [_, var appId, var applicationDirectory] && CentralUpdateProtocol.IsSoftware(appId))
+            {
+                Library.RefreshCatalogAsync().GetAwaiter().GetResult();
+                if (Library.IsUpdateAvailable(appId, applicationDirectory))
+                    Environment.ExitCode = CentralUpdateProtocol.UpdateAvailable;
+            }
             return;
         }
 

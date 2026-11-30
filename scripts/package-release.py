@@ -111,7 +111,19 @@ def archive(source, output, prefix, license_file):
     return immutable_path, {"sha256": sha, "bytes": immutable_path.stat().st_size, "unpackedBytes": unpacked}
 
 
-def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, key_packages=()):
+def vertex_package(editor, runtime, output, license_file, metadata, base, protected):
+    executable = "Vertex.exe" if runtime == "win-x64" else "Vertex.app/Contents/MacOS/Vertex"
+    if not (editor / executable).is_file():
+        raise ValueError(f"Missing Vertex executable for {runtime}")
+    zip_path, info = archive(files_under(editor), output, f"vertex-{runtime}", license_file)
+    return zip_path, {
+        "id": "vertex", "name": "Vertex", "version": require_revision(metadata["vertex"]), "runtime": runtime,
+        "vertexSdkApi": 1, "releaseOrder": metadata["vertexReleaseOrder"], "releasedAt": metadata["vertexReleasedAt"],
+        "download": f"{base}/{zip_path.name}", "browserDownload": protected, **info,
+    }
+
+
+def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, key_packages=(), extension_only=False):
     metadata = read(toolkit_path / "toolchain.json")
     if metadata.get("dirty") is not False or set(metadata["runtimes"]) != set(RUNTIMES):
         raise ValueError("Use a clean toolkit that covers all Central platforms.")
@@ -156,24 +168,16 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
                 policy["keyProduct"] = package_id
             private_downloads.append(policy)
 
-        for runtime in RUNTIMES:
+        for runtime in (() if extension_only else RUNTIMES):
             launcher = toolkit_path / "Launcher" / runtime
             central = "Vellocet Central.exe" if runtime == "win-x64" else "Vellocet Central.app/Contents/MacOS/Vellocet Central"
             if not (launcher / central).is_file():
                 raise ValueError(f"Missing Central executable for {runtime}")
             shutil.copytree(launcher, steam / "Launcher" / runtime)
-            editor = toolkit_path / "Editor" / runtime
-            executable = "Vertex.exe" if runtime == "win-x64" else "Vertex.app/Contents/MacOS/Vertex"
-            if not (editor / executable).is_file():
-                raise ValueError(f"Missing Vertex executable for {runtime}")
-            zip_path, archive_info = archive(files_under(editor), public if public_vertex_base else private,
-                                             f"vertex-{runtime}", license_file)
-            base = public_vertex_base or private_base
-            packages.append({
-                "id": "vertex", "name": "Vertex", "version": vertex_version, "runtime": runtime,
-                "releaseOrder": vertex_order, "releasedAt": vertex_released_at,
-                "download": f"{base}/{zip_path.name}", "browserDownload": not public_vertex_base, **archive_info,
-            })
+            zip_path, record = vertex_package(toolkit_path / "Editor" / runtime, runtime,
+                public if public_vertex_base else private, license_file, metadata, public_vertex_base or private_base,
+                not public_vertex_base)
+            packages.append(record)
             if not public_vertex_base:
                 add_policy("vertex", zip_path, sorted({entry[3] for entry in inputs}))
 
@@ -186,7 +190,7 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
                 packages.append({
                     "id": package_id, "name": name, "version": version, "runtime": runtime,
                     "download": f"{private_base}/{zip_path.name}", "browserDownload": True,
-                    "sdkManifest": path.name, "vertexVersion": vertex_version, **archive_info,
+                    "sdkManifest": path.name, "vertexVersion": vertex_version, "vertexSdkApi": 1, "vertexMinReleaseOrder": vertex_order, **archive_info,
                 })
 
         write(steam / "central-library.json", {"formatVersion": 1, "startupUpdates": True, "packages": packages})
@@ -235,6 +239,8 @@ def merge_catalogs(paths, private_base):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--toolkit", type=Path)
+    parser.add_argument("--extension-only", action="store_true")
+    parser.add_argument("--vertex-only", type=Path, help="Independent Vertex SDK artifact directory")
     parser.add_argument("--sdk", type=Path, action="append",
                         help="Public SDK distribution produced with this toolkit. Repeat for additional games.")
     parser.add_argument("--catalog", type=Path, action="append",
@@ -247,6 +253,20 @@ def main():
                         help="Allow Vellocet account keys for a private package ID. Repeat for additional packages.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.vertex_only:
+        root = args.vertex_only
+        source = read(root / "vertex-build.json")
+        if source.get("dirty") is not False or set(source["runtimes"]) != set(RUNTIMES):
+            raise ValueError("Independent Vertex releases require clean platform builds.")
+        meta = {"vertex": source["revision"], "vertexReleaseOrder": source["releaseOrder"], "vertexReleasedAt": source["releasedAt"]}
+        if any(type(n) is not int or n <= 0 for n in (meta["vertexReleaseOrder"], meta["vertexReleasedAt"])):
+            raise ValueError("Invalid source release order")
+        output = args.output / "private"
+        output.mkdir(parents=True)
+        base = destination_url(args.private_download_base)
+        rows = [vertex_package(root / "Editor" / rid, rid, output, root / "LICENSE.txt", meta, base, True)[1] for rid in RUNTIMES]
+        write(args.output / "central-library.json", {"formatVersion": 1, "packages": rows})
+        return
     if args.catalog:
         if args.toolkit or args.sdk or args.public_vertex_base or args.key_package:
             parser.error("Catalog merging takes --catalog, --private-download-base, and an output file.")
@@ -255,7 +275,7 @@ def main():
         return
     if not args.toolkit or not args.sdk:
         parser.error("Supply --toolkit and at least one --sdk to create release files.")
-    release(args.toolkit, args.sdk, args.private_download_base, args.public_vertex_base, args.output, args.key_package)
+    release(args.toolkit, args.sdk, args.private_download_base, args.public_vertex_base, args.output, args.key_package, args.extension_only)
     print(f"Launcher and independent packages ready in {args.output}")
 
 

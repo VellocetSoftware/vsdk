@@ -15,7 +15,7 @@ internal sealed record LibraryPackage(
     string Id, string Name, string Version, string Runtime, long Bytes, long UnpackedBytes,
     string Sha256, Uri Download, [property: JsonPropertyName("browserDownload")] bool RequiresAuthorization,
     string? SdkManifest, string? VertexVersion,
-    long? ReleasedAt = null, long? ReleaseOrder = null)
+    long? ReleasedAt = null, long? ReleaseOrder = null, long? VertexMinReleaseOrder = null, int? VertexSdkApi = null)
 {
     internal bool IsVertex => Id == "vertex";
     internal bool IsSoftware => CentralUpdateProtocol.IsSoftware(Id);
@@ -52,6 +52,7 @@ internal sealed class PackageLibrary
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly HttpClient Downloads = new();
     private readonly string _root;
+    private readonly LibraryPackage? _bootstrapVertex;
 
     internal static string Runtime { get; } =
         (OperatingSystem.IsMacOS() ? "osx-" : OperatingSystem.IsWindows() ? "win-" : "linux-") +
@@ -71,6 +72,7 @@ internal sealed class PackageLibrary
             Available = catalog.Packages.Where(package => package.Runtime == Runtime &&
                 package.Runtime is "win-x64" or "osx-arm64").ToArray();
             foreach (var package in Available) Validate(package);
+            _bootstrapVertex = Available.FirstOrDefault(p => p.IsVertex);
             if (Available.Select(package => package.Id).Distinct(StringComparer.Ordinal).Count() != Available.Length)
                 throw new InvalidDataException("The download catalog lists more than one release for a package.");
         }
@@ -79,9 +81,61 @@ internal sealed class PackageLibrary
             Available = [];
             Notice = "Central could not read the download catalog. Verify the launcher installation.";
         }
+        try
+        {
+            var cache = Path.Combine(_root, CatalogName);
+            if (File.Exists(cache)) ApplyCatalog(File.ReadAllText(cache));
+        }
+        catch (Exception error) when (CatalogError(error) || error is UnauthorizedAccessException) { }
     }
 
-    internal LibraryPackage[] Available { get; } = [];
+    private static readonly HttpClient CatalogClient = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(2), MaxResponseContentBufferSize = 256 * 1024
+    };
+
+    internal async Task<bool> RefreshCatalogAsync()
+    {
+        try
+        {
+            var json = await CatalogClient.GetStringAsync("https://central.vellocetsoftware.com/central/catalog");
+            if (!ApplyCatalog(json)) return false;
+            Directory.CreateDirectory(_root);
+            var cache = Path.Combine(_root, CatalogName);
+            var temporary = cache + "." + Guid.NewGuid().ToString("N");
+            try
+            {
+                await File.WriteAllTextAsync(temporary, json);
+                File.Move(temporary, cache, overwrite: true);
+            }
+            finally { File.Delete(temporary); }
+            return true;
+        }
+        catch (Exception error) when (CatalogError(error) || error is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool CatalogError(Exception error) => error is JsonException or IOException or InvalidDataException or ArgumentException;
+
+    private bool ApplyCatalog(string json)
+    {
+        var catalog = JsonSerializer.Deserialize<PackageCatalog>(json, Json);
+        if (catalog is not { FormatVersion: 1, Packages: not null } || catalog.Packages.Any(p => p == null)) return false;
+        var updates = catalog.Packages.Where(p => p.Runtime == Runtime).ToDictionary(p => p.Id, StringComparer.Ordinal);
+        foreach (var package in updates.Values)
+        {
+            Validate(package);
+            if (!package.RequiresAuthorization || package.Download.GetLeftPart(UriPartial.Authority) != "https://central.vellocetsoftware.com" ||
+                !package.Download.AbsolutePath.StartsWith("/central/download/", StringComparison.Ordinal)) return false;
+        }
+        if (updates.Count == 0) return false;
+        Available = Available.Where(p => !updates.ContainsKey(p.Id)).Concat(updates.Values).ToArray();
+        return true;
+    }
+
+    internal LibraryPackage[] Available { get; private set; } = [];
     internal string? Notice { get; }
 
     internal IEnumerable<LibraryPackage> Installed => Directory.Exists(_root)
@@ -102,6 +156,12 @@ internal sealed class PackageLibrary
     internal string? VertexExecutable(LibraryPackage? extension)
     {
         if (extension is null) return InstalledEntry(Installed.FirstOrDefault(package => package.IsVertex));
+
+        var active = Installed.FirstOrDefault(package => package.IsVertex);
+        var minimum = extension.VertexMinReleaseOrder ?? _bootstrapVertex?.ReleaseOrder;
+        if (active != null && minimum != null && active.ReleaseOrder >= minimum && active.VertexSdkApi == (extension.VertexSdkApi ?? 1) &&
+            (extension.VertexMinReleaseOrder != null || extension.VertexVersion == _bootstrapVertex?.Version))
+            return InstalledEntry(active);
 
         var vertexRoot = Path.Combine(_root, "vertex");
         if (!Directory.Exists(vertexRoot)) return null;
@@ -285,7 +345,7 @@ internal sealed class PackageLibrary
             !package.Sha256.All(Uri.IsHexDigit) || package.Download is not { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0 } ||
             (package.IsSoftware ? package.SdkManifest != null || package.VertexVersion != null :
                 package.SdkManifest is null || string.IsNullOrWhiteSpace(package.VertexVersion) ||
-                !Regex.IsMatch(package.SdkManifest, "^[a-zA-Z0-9_-]+[.]vertexsdk$", RegexOptions.CultureInvariant)))
+                !Regex.IsMatch(package.SdkManifest, "^[a-zA-Z0-9_-]+[.](?:vxsdk|vertexsdk)$", RegexOptions.CultureInvariant)))
             throw new InvalidDataException("The package catalog contains an invalid release.");
     }
 }

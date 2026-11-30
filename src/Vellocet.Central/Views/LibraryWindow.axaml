@@ -20,6 +20,15 @@
       <Setter Property="Foreground" Value="{DynamicResource Vellocet.Text.Muted}" />
       <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
+    <Style Selector="Border.updateBadge">
+      <Setter Property="Width" Value="12" />
+      <Setter Property="Height" Value="12" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource Vellocet.Text.Primary}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Vellocet.Surface.Panel}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
     <Style Selector="Button.packageAction">
       <Setter Property="MinWidth" Value="100" />
       <Setter Property="MinHeight" Value="38" />
@@ -43,6 +52,9 @@
               <Image Source="{Binding Icon}" Width="44" Height="44" Stretch="UniformToFill" />
             </Panel>
           </Border>
+          <Border Classes="updateBadge" IsVisible="{Binding HasUpdate}"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,-3,0"
+                  AutomationProperties.Name="Update available" />
           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
             <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Detail}" Classes="packageDetail" />
@@ -77,12 +89,14 @@
             <StackPanel Orientation="Horizontal" Spacing="10">
               <PathIcon Width="16" Height="16" Data="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z" />
               <TextBlock Text="Apps" FontSize="14" VerticalAlignment="Center" />
+              <Border x:Name="AppsUpdates" Classes="updateBadge" IsVisible="False" AutomationProperties.Name="Updates available" />
             </StackPanel>
           </ListBoxItem>
           <ListBoxItem AutomationProperties.Name="Extensions">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <PathIcon Width="16" Height="16" Data="M12 2 22 7.5v9L12 22 2 16.5v-9L12 2Zm0 2.2L5.2 8 12 11.8 18.8 8 12 4.2ZM4 9.7v5.6l7 3.9v-5.6L4 9.7Zm9 3.9v5.6l7-3.9V9.7l-7 3.9Z" />
               <TextBlock Text="Extensions" FontSize="14" VerticalAlignment="Center" />
+              <Border x:Name="ExtensionsUpdates" Classes="updateBadge" IsVisible="False" AutomationProperties.Name="Updates available" />
             </StackPanel>
           </ListBoxItem>
           <ListBoxItem AutomationProperties.Name="Account">
