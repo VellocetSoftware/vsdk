@@ -33,7 +33,7 @@ internal sealed record LibraryPackage(
     {
         if (Sha256 == installed.Sha256) return false;
         if (IsVertex) return Version != installed.Version && ReleaseOrder > installed.ReleaseOrder;
-        return ReleasedAt > installed.ReleasedAt.GetValueOrDefault();
+        return ReleasedAt > installed.ReleasedAt;
     }
 }
 
