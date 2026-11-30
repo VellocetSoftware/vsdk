@@ -19,8 +19,9 @@ internal static class SteamPackageAccess
     internal static async Task<(LibraryPackage Package, Uri Url)> AuthorizeAsync(
         LibraryPackage[] packages, CancellationToken cancellation)
     {
+        var name = packages[0].Name;
         if (!SteamAPI.Init())
-            throw new InvalidOperationException("Open Vellocet Central from Steam to install this package.");
+            throw new InvalidOperationException($"Open Vellocet Central from Steam to install {name}.");
         try
         {
             var appId = SteamUtils.GetAppID();
@@ -63,16 +64,16 @@ internal static class SteamPackageAccess
                     new InstallRequest(appId.m_AppId, Convert.ToHexString(ticket.m_rgubTicket, 0, ticket.m_cubTicket), names),
                     cancellation);
                 if (response.StatusCode == HttpStatusCode.Forbidden)
-                    throw new InvalidOperationException("This package is unavailable for your Steam account.");
+                    throw new InvalidOperationException($"Your Steam account does not have access to {name}.");
                 if (response.StatusCode == HttpStatusCode.NotFound)
-                    throw new InvalidOperationException("This package is currently unavailable.");
+                    throw new InvalidOperationException($"{name} is unavailable for download. Refresh the library and try again.");
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                     throw new InvalidOperationException("Steam could not confirm your sign-in. Reopen Central from Steam.");
                 response.EnsureSuccessStatusCode();
                 var download = await response.Content.ReadFromJsonAsync<PackageDownload>(cancellation);
                 var index = Array.IndexOf(names, download?.FileName);
                 if (index < 0 || download?.Url is not { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0 } url)
-                    throw new InvalidDataException("The package download could not be verified.");
+                    throw new InvalidDataException($"The download for {name} could not be verified.");
                 return (packages[index], url);
             }
             finally

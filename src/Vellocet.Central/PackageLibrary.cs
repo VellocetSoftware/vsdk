@@ -129,9 +129,9 @@ internal sealed class PackageLibrary
 
     internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<int> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
-        if (!Available.Contains(package)) throw new InvalidDataException("This package is unavailable for this computer.");
+        if (!Available.Contains(package)) throw new InvalidDataException($"{package.Name} is unavailable for this computer.");
         if (source is null && package.RequiresAuthorization && authorizedDownload is null)
-            throw new InvalidOperationException("Sign in to install this package.");
+            throw new InvalidOperationException($"Sign in to install {package.Name}.");
 
         var root = Path.Combine(_root, package.Id);
         Directory.CreateDirectory(root);
@@ -249,7 +249,7 @@ internal sealed class PackageLibrary
         }
 
         if (unpacked != package.UnpackedBytes || !HasRequiredFiles(package, files))
-            throw new InvalidDataException("The archive is missing files required by this package.");
+            throw new InvalidDataException($"The archive is missing files required by {package.Name}.");
     }
 
     private static bool HasRequiredFiles(LibraryPackage package, string files) =>

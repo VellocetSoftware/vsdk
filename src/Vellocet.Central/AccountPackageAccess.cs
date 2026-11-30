@@ -49,13 +49,15 @@ internal static class AccountPackageAccess
             return null;
         }
         if (response.StatusCode == HttpStatusCode.Forbidden)
-            throw new InvalidOperationException("Redeem a Stereoform key in Manage account, then try again.");
+            throw new InvalidOperationException($"Redeem a {package.Name} key in Manage account, then try again.");
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new InvalidOperationException($"{package.Name} is unavailable for download. Refresh the library and try again.");
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException("This package is currently unavailable.");
+            throw new InvalidOperationException($"Could not check your access to {package.Name}. Try again in a moment.");
         var result = await response.Content.ReadFromJsonAsync<PackageDownload>(cancellation);
         return result?.FileName == Path.GetFileName(package.Download.AbsolutePath) && result.Url is
             { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0 } url ? url :
-            throw new InvalidDataException("The package download could not be verified.");
+            throw new InvalidDataException($"The download for {package.Name} could not be verified.");
     }
 }
 

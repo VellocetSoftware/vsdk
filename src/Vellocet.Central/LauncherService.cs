@@ -159,9 +159,9 @@ internal sealed class LauncherService(LauncherPaths paths)
     private void RequireVertex(bool checkExtension = true)
     {
         if (checkExtension && Paths.RequiredVertexVersion is { } required)
-            throw new InvalidOperationException($"Install Vertex {required[..Math.Min(required.Length, 12)]} from the Software section to use this extension.");
+            throw new InvalidOperationException($"Install Vertex {required[..Math.Min(required.Length, 12)]} from Apps to use this extension.");
         if (!File.Exists(Paths.VertexExecutable))
-            throw new FileNotFoundException("Download Vertex from the Software section in Vellocet Central.", Paths.VertexExecutable);
+            throw new FileNotFoundException("Download Vertex from Apps in Vellocet Central.", Paths.VertexExecutable);
     }
 
     private static string Resolve(string directory, string? relative)

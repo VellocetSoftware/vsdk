@@ -95,7 +95,7 @@ public partial class LibraryWindow : Window
             if (!_closed)
             {
                 if (loaded) Refresh();
-                else ShowStatus("Could not refresh the package catalog. Check your connection and try again.");
+                else ShowStatus("Could not refresh your library. Check your connection and try again.");
             }
             _lastCheck = DateTime.UtcNow;
         }
@@ -226,8 +226,8 @@ public partial class LibraryWindow : Window
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Choose the " + name + " package",
-            FileTypeFilter = [new FilePickerFileType("Vellocet package") { Patterns = ["*.vcp"] }]
+            Title = "Choose an install file for " + name,
+            FileTypeFilter = [new FilePickerFileType("Vellocet install file") { Patterns = ["*.vcp"] }]
         });
         using var file = files.Count == 0 ? null : files[0];
         return file?.TryGetLocalPath();
@@ -309,7 +309,7 @@ public partial class LibraryWindow : Window
         }
         catch (HttpRequestException)
         {
-            ShowStatus("Could not download the package. Check your connection and try again.");
+            ShowStatus($"Could not download {item.Name}. Check your connection and try again.");
         }
         catch (Exception error) { ShowStatus(error.Message); }
         finally
