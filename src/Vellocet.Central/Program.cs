@@ -18,6 +18,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        if (args is ["--check-steam-binding"])
+        {
+            // This call loads the Steam redistributable even on a builder without a Steam session.
+            _ = Steamworks.SteamAPI.IsSteamRunning();
+            return;
+        }
+
         if (args is [CentralUpdateProtocol.CheckArgument, ..])
         {
             if (args is [_, var appId, var applicationDirectory] && CentralUpdateProtocol.IsSoftware(appId))
