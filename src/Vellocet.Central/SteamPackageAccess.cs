@@ -25,8 +25,8 @@ internal static class SteamPackageAccess
         try
         {
             var appId = SteamUtils.GetAppID();
-            if (packages.Length > 1 && (appId.m_AppId == 4617740 ||
-                SteamApps.BIsAppInstalled(new AppId_t(4617740)) && !SteamApps.BIsAppInstalled(new AppId_t(4219460))))
+            if (packages.Length > 1 && SteamApps.BIsAppInstalled(new AppId_t(4617740)) &&
+                !SteamApps.BIsAppInstalled(new AppId_t(4219460)))
                 packages = packages.OrderByDescending(package => package.Id == "grimwar-playtest").ToArray();
 
             GetTicketForWebApiResponse_t? reply = null;
