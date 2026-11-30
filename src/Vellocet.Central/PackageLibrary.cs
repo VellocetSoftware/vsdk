@@ -32,13 +32,8 @@ internal sealed record LibraryPackage(
     internal bool IsNewerThan(LibraryPackage installed)
     {
         if (Sha256 == installed.Sha256) return false;
-        if (IsVertex)
-        {
-            if (Version == installed.Version || ReleaseOrder is not { } order) return false;
-            if (installed.ReleaseOrder is { } current) return order > current;
-            // Older receipts only hold a packaging timestamp. A later source date can safely migrate them.
-        }
-        return ReleasedAt is { } released && released > (installed.ReleasedAt ?? 0);
+        if (IsVertex) return Version != installed.Version && ReleaseOrder > installed.ReleaseOrder;
+        return ReleasedAt > installed.ReleasedAt;
     }
 }
 
@@ -46,48 +41,17 @@ internal sealed record PackageCatalog(int FormatVersion, LibraryPackage[] Packag
 
 internal sealed class PackageLibrary
 {
-    internal const string CatalogName = CentralUpdateProtocol.CatalogName;
     private const string ReceiptName = "package.json";
     private const string CurrentName = "current.json";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly HttpClient Downloads = new();
     private readonly string _root;
-    private readonly LibraryPackage? _bootstrapVertex;
 
     internal static string Runtime { get; } =
         (OperatingSystem.IsMacOS() ? "osx-" : OperatingSystem.IsWindows() ? "win-" : "linux-") +
         RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-    internal PackageLibrary(string executableDirectory, string root)
-    {
-        _root = root;
-        var path = CentralUpdateProtocol.CatalogPath(executableDirectory);
-        if (!File.Exists(path)) return;
-
-        try
-        {
-            var catalog = Read<PackageCatalog>(path);
-            if (catalog.FormatVersion != 1 || catalog.Packages is null)
-                throw new InvalidDataException("Update Vellocet Central to read this download catalog.");
-            Available = catalog.Packages.Where(package => package.Runtime == Runtime &&
-                package.Runtime is "win-x64" or "osx-arm64").ToArray();
-            foreach (var package in Available) Validate(package);
-            _bootstrapVertex = Available.FirstOrDefault(p => p.IsVertex);
-            if (Available.Select(package => package.Id).Distinct(StringComparer.Ordinal).Count() != Available.Length)
-                throw new InvalidDataException("The download catalog lists more than one release for a package.");
-        }
-        catch (Exception error) when (error is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
-        {
-            Available = [];
-            Notice = "Central could not read the download catalog. Verify the launcher installation.";
-        }
-        try
-        {
-            var cache = Path.Combine(_root, CatalogName);
-            if (File.Exists(cache)) ApplyCatalog(File.ReadAllText(cache));
-        }
-        catch (Exception error) when (CatalogError(error) || error is UnauthorizedAccessException) { }
-    }
+    internal PackageLibrary(string root) => _root = root;
 
     private static readonly HttpClient CatalogClient = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
@@ -99,17 +63,7 @@ internal sealed class PackageLibrary
         try
         {
             var json = await CatalogClient.GetStringAsync("https://central.vellocetsoftware.com/central/catalog");
-            if (!ApplyCatalog(json)) return false;
-            Directory.CreateDirectory(_root);
-            var cache = Path.Combine(_root, CatalogName);
-            var temporary = cache + "." + Guid.NewGuid().ToString("N");
-            try
-            {
-                await File.WriteAllTextAsync(temporary, json);
-                File.Move(temporary, cache, overwrite: true);
-            }
-            finally { File.Delete(temporary); }
-            return true;
+            return ApplyCatalog(json);
         }
         catch (Exception error) when (CatalogError(error) || error is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
         {
@@ -130,13 +84,11 @@ internal sealed class PackageLibrary
             if (!package.RequiresAuthorization || package.Download.GetLeftPart(UriPartial.Authority) != "https://central.vellocetsoftware.com" ||
                 !package.Download.AbsolutePath.StartsWith("/central/download/", StringComparison.Ordinal)) return false;
         }
-        if (updates.Count == 0) return false;
-        Available = Available.Where(p => !updates.ContainsKey(p.Id)).Concat(updates.Values).ToArray();
+        Available = updates.Values.ToArray();
         return true;
     }
 
     internal LibraryPackage[] Available { get; private set; } = [];
-    internal string? Notice { get; }
 
     internal IEnumerable<LibraryPackage> Installed => Directory.Exists(_root)
         ? Directory.EnumerateDirectories(_root).Select(path => ReadInstalled(Path.Combine(path, CurrentName)))
@@ -155,20 +107,10 @@ internal sealed class PackageLibrary
 
     internal string? VertexExecutable(LibraryPackage? extension)
     {
-        if (extension is null) return InstalledEntry(Installed.FirstOrDefault(package => package.IsVertex));
-
-        var active = Installed.FirstOrDefault(package => package.IsVertex);
-        var minimum = extension.VertexMinReleaseOrder ?? _bootstrapVertex?.ReleaseOrder;
-        if (active != null && minimum != null && active.ReleaseOrder >= minimum && active.VertexSdkApi == (extension.VertexSdkApi ?? 1) &&
-            (extension.VertexMinReleaseOrder != null || extension.VertexVersion == _bootstrapVertex?.Version))
-            return InstalledEntry(active);
-
-        var vertexRoot = Path.Combine(_root, "vertex");
-        if (!Directory.Exists(vertexRoot)) return null;
-        return Directory.EnumerateDirectories(vertexRoot)
-            .Select(path => ReadInstalled(Path.Combine(path, ReceiptName)))
-            .FirstOrDefault(package => package is { IsVertex: true } && package.Version == extension.VertexVersion)
-            is { } vertex ? InstalledEntry(vertex) : null;
+        var editor = Installed.FirstOrDefault(package => package.IsVertex);
+        if (editor == null || extension != null && (extension.VertexSdkApi != editor.VertexSdkApi ||
+            !(editor.ReleaseOrder >= extension.VertexMinReleaseOrder))) return null;
+        return InstalledEntry(editor);
     }
 
     internal bool IsUpdateAvailable(string id, string applicationDirectory)
@@ -196,7 +138,7 @@ internal sealed class PackageLibrary
         using var installLock = File.Open(Path.Combine(root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         if (package.IsSoftware && ReadInstalled(Path.Combine(root, CurrentName)) is { } active)
         {
-            if (active.Sha256 == package.Sha256 && (active.ReleaseOrder is not null || package.ReleaseOrder is null))
+            if (active.Sha256 == package.Sha256 && active.Version == package.Version)
                 return;
             if (active.Sha256 != package.Sha256 && !package.IsNewerThan(active))
                 throw new InvalidOperationException("This release cannot replace the installed " + active.Name + ".");
@@ -338,6 +280,9 @@ internal sealed class PackageLibrary
     private static void Validate(LibraryPackage package)
     {
         if (package is null || string.IsNullOrWhiteSpace(package.Name) ||
+            (package.IsVertex && (package.ReleaseOrder is null or <= 0 || package.VertexSdkApi is null or <= 0)) ||
+            (package.IsSoftware && package.ReleasedAt is null or <= 0) ||
+            (!package.IsSoftware && (package.VertexMinReleaseOrder is null or <= 0 || package.VertexSdkApi is null or <= 0)) ||
             !Regex.IsMatch(package.Id ?? "", "^[a-z][a-z0-9-]{0,47}$", RegexOptions.CultureInvariant) ||
             string.IsNullOrWhiteSpace(package.Version) || package.Runtime is not ("win-x64" or "osx-arm64") ||
             (package.ReleaseOrder != null && (package.ReleaseOrder <= 0 || package.ReleasedAt is null or <= 0)) ||

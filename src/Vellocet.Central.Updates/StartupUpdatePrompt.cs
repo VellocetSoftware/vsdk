@@ -44,24 +44,8 @@ public static class StartupUpdatePrompt
 
     private static async Task<string?> CheckCentralAsync(string appId, CancellationToken cancellation)
     {
-        var launchers = CentralUpdateProtocol.FindLaunchers(appId).ToArray();
-        for (var index = 0; index < launchers.Length; index++)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            var launcher = launchers[index];
-            try
-            {
-                using var check = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-                if (index < launchers.Length - 1) check.CancelAfter(TimeSpan.FromSeconds(1.5));
-                if (await OffersUpdateAsync(launcher, appId, check.Token).ConfigureAwait(false)) return launcher;
-            }
-            catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { }
-            catch (Exception error) when (error is IOException or Win32Exception or InvalidOperationException)
-            {
-                // The launcher may have been moved or removed since discovery.
-            }
-        }
-        return null;
+        var launcher = CentralUpdateProtocol.FindLauncher();
+        return launcher != null && await OffersUpdateAsync(launcher, appId, cancellation).ConfigureAwait(false) ? launcher : null;
     }
 
     private static async Task<bool> OffersUpdateAsync(string launcher, string appId, CancellationToken cancellation)

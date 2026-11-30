@@ -15,12 +15,7 @@ game checkout through Unity's **Tools → Vellocet → SDK → Open Vertex Map E
 **Save to Unity** and play in that editor.
 
 These choices come from the game's profile and SDK connection. Studios can expose
-an editor project publicly when their game permits it. The library lists SDK manifests
-from each direct child of `Apps/`. For older distributions and development checkouts it also discovers a
-`.vxsdk` beside or above the launcher, including a repository's `Vertex/`
-folder. `--sdk` accepts a manifest, the `Vertex/` folder, or the repository root;
-select a manifest explicitly when several exist. Developer connections use a local
-editor selected with `--vertex`.
+an editor project publicly when their game permits it. Central lists installed game extensions. For a developer checkout, use `--sdk` to select a manifest or its containing directory and `--vertex` to select a local editor.
 
 ## Required Unity Editor
 
@@ -55,15 +50,7 @@ Vertex and Stereoform use the same `Vellocet.Central.Updates` package. Call
 `StartupUpdatePrompt.CheckAsync` after the editor window opens. The package
 asks the registered Central launcher to check the catalog and presents the
 same **Open Vellocet Central** and **Later** choices in each editor. Central
-offers updates for its active installations. Older Vertex revisions used by
-pinned SDK projects can still open.
-
-Each Central installation registers the software in its Steam-supplied catalog.
-The editor can fall back to another registered installation when one is removed
-or has an older catalog. Vertex's catalog carries a stable `releaseOrder` based
-on the source revision's Git history and a source timestamp for older receipts.
-Build Vertex release inputs from a full Git checkout. Stereoform releases use
-`releasedAt` in UTC Unix seconds.
+offers updates for its active installations. The last Central launcher opened on the machine handles startup checks. It checks the online release catalog for the running managed installation.
 
 Pack `src/Vellocet.Central.Updates` and use the same immutable NuGet archive
 and checksum in both editors' `vendor/nuget` feeds. Update the pinned
@@ -98,99 +85,11 @@ Hub locations and lets users choose a different installation.
 
 ## Distribution
 
-Build the matching Vertex inputs first, then compose the toolkit:
+Steam delivers Vellocet Central for Windows x64 and Apple silicon. Use **Vellocet Central → Upload launcher to Steam** in TeamCity. The launch paths are `Launcher/win-x64/Vellocet Central.exe` and `Launcher/osx-arm64/Vellocet Central.app`.
 
-```sh
-# In the Vertex checkout, on macOS:
-python3 tools/build-sdk.py
-# In this checkout:
-python3 scripts/build-sdk.py --vertex ../vertex/artifacts/sdk
-```
+**Tool apps → Vertex → Publish Vertex update** publishes the editor independently. Each game build qualifies its own authoring extension. Public game promotion checks for a compatible Vertex release and activates that extension after Steam confirms the live game build.
 
-TeamCity's **Tools → Vertex → Build and Validate** supplies the editors and matching
-Unity package and worker libraries. **Tools → Vellocet Central → Build SDK Toolkit** consumes that same-chain editor
-artifact and publishes `vsdk-tools.zip`. Grimwar consumes the toolkit and Unity
-package from the same chain, exports its approved content and atomically publishes:
-
-```text
-Apps/Grimwar SDK/Grimwar.vxsdk
-Apps/Grimwar SDK/library-icon.png
-Apps/Grimwar SDK/Compiler.inputs.json
-Apps/Grimwar SDK/Compiler/
-Apps/Grimwar SDK/Compiler/VertexTools/<runtime-id>/
-Apps/Grimwar SDK/Authoring/
-Apps/Vertex/win-x64/Vertex.exe
-Apps/Vertex/osx-<architecture>/Vertex.app/
-Launcher/win-x64/Vellocet Central.exe
-Launcher/osx-<architecture>/Vellocet Central.app/
-toolchain.json
-LICENSE.txt
-```
-
-### Independently installed software and extensions
-
-The Steam launcher installs separately from the apps and game extensions.
-Central presents **Apps** for Vertex, **Extensions** for authoring packs, and
-**Account** for Vellocet sign-in and key redemption. It verifies each package
-against the digest in the launcher catalog before installing it. Each game extension
-uses the Vertex revision it was built with. Installed tools can open offline.
-
-TeamCity's **Vellocet Central and SDK Downloads** and **Grimwar Playtest Central
-and SDK Downloads** jobs produce three release inputs:
-
-- `central-launcher.zip` contains the Steam depot files. Its `Launcher/` paths
-  are the same as the existing tool launcher paths.
-- `central-private/` contains archives to upload as private objects under
-  `central/private/` in Spaces. Central checks game ownership through the Steam
-  client and downloads authorized packages directly. An existing `.vcp` package
-  can be selected from **Install from file** in the package menu.
-- `private-downloads.json` supplies the release policies for Nexus. Combine the
-  `packages` arrays from both builds and set the compact JSON as
-  `NEXUS_CENTRAL_RELEASE_POLICY_JSON`. Configure a publisher key with General API
-  access to the relevant AppIDs, and enable downloads with
-  `NEXUS_CENTRAL_DOWNLOADS_ENABLED`. Set
-  `NEXUS_CENTRAL_PLAYTEST_DOWNLOADS_ENABLED` for the active Playtest window.
-
-Merge the catalogs from the approved game release jobs before uploading
-the launcher depot. Use the same Vertex revision for every included extension.
-The protected downloads keep their original archive names and checksums.
-
-```sh
-python3 scripts/package-release.py \
-  --catalog aiv/central-library.json \
-  --catalog grimwar/central-library.json \
-  --private-download-base https://central.vellocetsoftware.com/central/download \
-  --output steam-depot/central-library.json
-```
-
-Pass `--key-package <id>` to the release packager to permit account keys for a
-private package. Once that policy is published, Nexus administrators issue keys
-under **Nexus users → Package keys**. In Central, choose **Account → Manage account** and redeem the key. Use the same browser for the package download.
-
-An approved public Vertex build can use the CDN. Set
-`env.CENTRAL_PUBLIC_VERTEX_BASE` to the HTTPS path for the public archives in
-the packaging job and upload its `central-public/` output there. A blank setting
-uses the same private download flow as the game extensions.
-
-### Bundled Steam SDK
-
-The Grimwar SDK Steam depot includes Central, Vertex and the Grimwar SDK together. Steam installs and updates all three. Each game SDK owns its profile, authoring assets and compiler under its own directory in `Apps/`.
-Central displays the optional `library-icon.png` next to each SDK manifest. The exporter takes it from the game repository’s `Vertex/library-icon.png`.
-When upgrading a flat installation, maps pinned to its previous manifest can be
-reconnected in Vertex by locating `Apps/Grimwar SDK/Grimwar.vxsdk` for the missing connection.
-
-The runtimes are `win-x64` and `osx-arm64`. Both desktop tools ship as
-one bundled Windows executable or a signed macOS application with an icon.
-Build the toolkit on macOS, which supplies `codesign`.
-Configure Steam's launch paths as `Launcher/win-x64/Vellocet Central.exe` and
-`Launcher/osx-arm64/Vellocet Central.app`.
-Update each Steam launch entry together with the toolkit release.
-The launcher opens the complete macOS app bundle; setup and resource commands use
-its `Contents/MacOS/Vertex` executable without opening a window.
-`toolchain.json` records the Vertex, Vellocet Central and game source revisions.
-Release the complete SDK together; never update just one executable or package inside it.
-Toolkit `Libraries/` are build inputs for the game's resource worker and are not
-copied into the public game SDK.
+Central reads the online product catalog, verifies every downloaded archive and installs it directly. Players can also import a signed-in download saved as a `.vcp` file. Installed software and extensions open offline.
 
 Vertex verifies the compiler inventory before preparing a writable cache outside
 the installed SDK. Updates select a new compiler revision while keeping maps,

@@ -11,10 +11,10 @@ internal static class Program
     private static string? _sdk, _vertex;
     internal static string? Map { get; private set; }
     internal static bool ShowSetup { get; private set; }
-    internal static PackageLibrary Library { get; } = new(AppContext.BaseDirectory, CentralUpdateProtocol.PackagesRoot);
+    internal static PackageLibrary Library { get; } = new(CentralUpdateProtocol.PackagesRoot);
 
     internal static LauncherService Service(string? manifest = null) =>
-        new(new LauncherPaths(AppContext.BaseDirectory, manifest ?? _sdk, _vertex, Library));
+        new(new LauncherPaths(manifest ?? _sdk, _vertex, Library));
     [STAThread]
     public static void Main(string[] args)
     {
@@ -59,8 +59,7 @@ internal static class Program
             }
         }
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
-        foreach (var release in Library.Available.Where(package => package.IsSoftware))
-            CentralUpdateProtocol.RememberLauncher(release.Id, Environment.ProcessPath, replace: false);
+        CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

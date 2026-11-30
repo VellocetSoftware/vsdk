@@ -39,70 +39,24 @@ class ReleasePackaging(unittest.TestCase):
             write(sdk / "Compiler.inputs.json", {"files": []})
             write(sdk / "Editor/legacy.txt", "bundled editor")
 
-            output = root / "release"
-            packaging.release(toolkit, [sdk], "https://nexus.example/central/download",
-                              "https://cdn.example/central/public", output)
-            self.assertEqual({p.name for p in (output / "launcher").iterdir()},
-                             {"Launcher", "LICENSE.txt", "central-library.json"})
-            manifest = packaging.read(output / "launcher/central-library.json")
-            self.assertTrue(manifest["startupUpdates"])
-            catalog = manifest["packages"]
-            self.assertEqual({(p["releaseOrder"], p["releasedAt"]) for p in catalog if p["id"] == "vertex"},
-                             {(214, 1750000000)})
-            permissions = packaging.read(output / "private-downloads.json")["packages"]
-            self.assertEqual([item["appIds"] for item in permissions], [[4617740]])
-            self.assertEqual({(p["id"], p["runtime"]) for p in catalog},
-                             {(product, runtime) for product in ("vertex", "grimwar-playtest")
-                              for runtime in ("win-x64", "osx-arm64")})
-            for package in catalog:
-                directory = "private" if package["browserDownload"] else "public"
-                archive = output / directory / package["download"].rsplit("/", 1)[-1]
-                self.assertEqual(packaging.digest(archive), package["sha256"])
-                with ZipFile(archive) as opened:
-                    self.assertEqual(sum(entry.file_size for entry in opened.infolist()), package["unpackedBytes"])
-                    if package["id"] == "grimwar-playtest":
-                        self.assertIn("Grimwar.vertexsdk", opened.namelist())
-                        self.assertNotIn("Editor/legacy.txt", opened.namelist())
-                        self.assertEqual(package["vertexVersion"], metadata["vertex"])
-
-            (sdk / "Grimwar.vertexsdk").rename(sdk / "Grimwar.vxsdk")
-            (sdk / "Authoring/Grimwar.vertexgame").rename(sdk / "Authoring/game.json")
-            current = packaging.read(sdk / "Grimwar.vxsdk")
-            current["game"]["path"] = "Authoring/game.json"
-            write(sdk / "Grimwar.vxsdk", current)
-            packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "gated")
-            gated_catalog = packaging.read(root / "gated/launcher/central-library.json")["packages"]
-            self.assertEqual({(p["releaseOrder"], p["releasedAt"]) for p in gated_catalog if p["id"] == "vertex"},
-                             {(214, 1750000000)})
-            gated = packaging.read(root / "gated/private-downloads.json")["packages"]
-            self.assertEqual(len(gated), 3)
-            self.assertTrue(all(package["appIds"] == [4617740] for package in gated))
-            self.assertTrue(all("keyProduct" not in package for package in gated))
-            packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "keyed",
-                              key_packages=["vertex", "grimwar-playtest"])
-            keyed = packaging.read(root / "keyed/private-downloads.json")["packages"]
-            self.assertEqual([package["keyProduct"] for package in keyed], ["vertex"] * 2 + ["grimwar-playtest"])
-            self.assertTrue(all(package["appIds"] == [4617740] for package in keyed))
-
-            duplicate_catalog = root / "repeat.json"
-            old_catalog = packaging.read(root / "gated/launcher/central-library.json")
-            old_catalog["packages"].append(dict(old_catalog["packages"][0], runtime="osx-x64"))
-            write(duplicate_catalog, old_catalog)
-            shared = packaging.merge_catalogs([root / "gated/launcher/central-library.json", duplicate_catalog],
-                                              "https://central.example/central/download")
-            self.assertEqual(len(shared["packages"]), 4)
-            self.assertTrue(all(p["download"].startswith("https://central.example/") for p in shared["packages"]))
-            incompatible = packaging.read(duplicate_catalog)
-            incompatible["packages"][0]["name"] = "Conflicting Vertex release"
-            write(duplicate_catalog, incompatible)
-            with self.assertRaisesRegex(ValueError, "Conflicting releases"):
-                packaging.merge_catalogs([root / "gated/launcher/central-library.json", duplicate_catalog],
-                                         "https://central.example/central/download")
-
-            write(sdk / "developer-source.json", {"private": True})
-            with self.assertRaisesRegex(ValueError, "Developer compiler metadata"):
-                packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "rejected")
-
-
-if __name__ == "__main__":
-    unittest.main()
+            output = root / "private"
+            output.mkdir()
+            base = "https://central.vellocetsoftware.com/central/download"
+            rows = packaging.extension_packages(toolkit, sdk, output, base)
+            self.assertEqual({p["runtime"] for p in rows}, set(packaging.RUNTIMES))
+            self.assertEqual({p["id"] for p in rows}, {"grimwar-playtest"})
+            self.assertEqual({p["vertexMinReleaseOrder"] for p in rows}, {214})
+            self.assertEqual(len(list(output.iterdir())), 1)
+            archive = next(output.iterdir())
+            self.assertEqual(packaging.digest(archive), rows[0]["sha256"])
+            with ZipFile(archive) as contents:
+                self.assertIn("Grimwar.vertexsdk", contents.namelist())
+                self.assertNotIn("Editor/legacy.txt", contents.namelist())
+                self.assertEqual(sum(entry.file_size for entry in contents.infolist()), rows[0]["unpackedBytes"])
+            for runtime in packaging.RUNTIMES:
+                _, row = packaging.vertex_package(toolkit / "Editor" / runtime, runtime, output,
+                    toolkit / "LICENSE.txt", metadata, base)
+                self.assertEqual((row["id"], row["runtime"], row["releaseOrder"]), ("vertex", runtime, 214))
+            (sdk / "developer-source.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "Developer"):
+                packaging.extension_packages(toolkit, sdk, output, base)

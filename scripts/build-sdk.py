@@ -90,7 +90,6 @@ def main():
         for runtime in RUNTIMES:
             publish_launcher(root, destination / "Launcher" / runtime, runtime)
         shutil.copy2(root / "LICENSE.txt", destination)
-        shutil.copy2(root / "scripts/central-library.json", destination)
         return
     if args.vertex is None:
         parser.error("Specify --vertex or --launcher-only")

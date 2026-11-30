@@ -66,7 +66,6 @@ public partial class LibraryWindow : Window
         Opened += (_, _) => poll.Start();
         Opened += RefreshCatalog;
         Activated += RefreshCatalog;
-        if (Program.Library.Notice is { } notice) ShowStatus(notice);
         Closed += (_, _) =>
         {
             poll.Stop();
@@ -85,7 +84,12 @@ public partial class LibraryWindow : Window
         _refreshing = true;
         try
         {
-            if (await Program.Library.RefreshCatalogAsync() && !_closed) Refresh();
+            var loaded = await Program.Library.RefreshCatalogAsync();
+            if (!_closed)
+            {
+                if (loaded) Refresh();
+                else ShowStatus("Could not refresh the package catalog. Check your connection and try again.");
+            }
             _lastCheck = DateTime.UtcNow;
         }
         finally { _refreshing = false; }
@@ -205,7 +209,7 @@ public partial class LibraryWindow : Window
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Choose the " + name + " package",
-            FileTypeFilter = [new FilePickerFileType("Vellocet package") { Patterns = ["*.vcp", "*.vellocetpackage", "*.zip"] }]
+            FileTypeFilter = [new FilePickerFileType("Vellocet package") { Patterns = ["*.vcp"] }]
         });
         using var file = files.Count == 0 ? null : files[0];
         return file?.TryGetLocalPath();
@@ -266,7 +270,7 @@ public partial class LibraryWindow : Window
             }), operation.Token, download);
             if (_closed) return;
 
-            CentralUpdateProtocol.RememberLauncher(package.Id, Environment.ProcessPath);
+            CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
             _service = Program.Service();
             Refresh();
             ShowStatus(item.Name + (item.CanOpen ? " is up to date." : " is installed."));
