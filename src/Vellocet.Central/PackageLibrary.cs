@@ -62,8 +62,13 @@ internal sealed class PackageLibrary
     {
         try
         {
-            var json = await CatalogClient.GetStringAsync("https://central.vellocetsoftware.com/central/catalog");
-            return ApplyCatalog(json);
+            var games = InstalledGameBuilds.Find();
+            var query = string.Join("&", games.Select(game => game.Key + "=" + game.Value));
+            var json = await CatalogClient.GetStringAsync("https://central.vellocetsoftware.com/central/catalog" +
+                (query.Length == 0 ? "" : "?" + query));
+            if (!ApplyCatalog(json)) return false;
+            GameBuilds = games;
+            return true;
         }
         catch (Exception error) when (CatalogError(error) || error is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
         {
@@ -87,6 +92,8 @@ internal sealed class PackageLibrary
         Available = updates.Values.ToArray();
         return true;
     }
+
+    internal IReadOnlyDictionary<string, string> GameBuilds { get; private set; } = new Dictionary<string, string>();
 
     internal LibraryPackage[] Available { get; private set; } = [];
 

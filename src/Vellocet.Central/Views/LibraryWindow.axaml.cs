@@ -25,14 +25,14 @@ internal sealed record LibraryItem(
         _ => Release?.Name ?? Installed?.Name ?? (Id == "vertex" ? "Vertex" :
             Path.GetFileNameWithoutExtension(Entry)!.Replace('_', ' ') + " SDK")
     };
-    public bool CanOpen => Entry != null;
-    public bool CanInstall => Release != null && (!CanOpen || Installed != null &&
+    public bool CanOpen => Entry != null && (!IsExtension || Release == null || Installed?.Sha256 == Release.Sha256);
+    public bool CanInstall => Release != null && (Entry == null || Installed != null &&
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
-    public bool HasUpdate => CanInstall && CanOpen;
+    public bool HasUpdate => CanInstall && Installed != null;
     public bool CanAct => CanOpen || CanInstall;
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
-    public string ActionLabel => CanInstall ? CanOpen ? "Update" : "Install" : CanOpen ? "Open" : "Unavailable";
+    public string ActionLabel => CanInstall ? HasUpdate ? "Update" : "Install" : CanOpen ? "Open" : "Unavailable";
     public string ActionName => ActionLabel + " " + Name;
     public string OptionsName => Name + " options";
 
@@ -95,7 +95,7 @@ public partial class LibraryWindow : Window
     private DateTime _lastCheck;
     private async void RefreshCatalog(object? sender, EventArgs args)
     {
-        if (_refreshing || _closed || DateTime.UtcNow - _lastCheck < TimeSpan.FromSeconds(30)) return;
+        if (_refreshing || _closed || _install != null || DateTime.UtcNow - _lastCheck < TimeSpan.FromSeconds(30)) return;
         _refreshing = true;
         try
         {
@@ -139,8 +139,11 @@ public partial class LibraryWindow : Window
                 .Order(StringComparer.Ordinal).ToArray();
             var installed = variants.Select(id => local.GetValueOrDefault(id))
                 .FirstOrDefault(package => library.InstalledEntry(package) != null);
-            var entry = library.InstalledEntry(installed);
-            return new LibraryItem(group.Key, true, entry, SelectReleases(releases, installed == null ? variants : [installed.Id]),
+            var choices = SelectReleases(releases, variants);
+            if (installed != null) choices = choices.OrderByDescending(p => p.Id == installed.Id).ToArray();
+            var entry = installed != null && library.GameBuilds.ContainsKey(installed.Id) &&
+                !releases.ContainsKey(installed.Id) ? null : library.InstalledEntry(installed);
+            return new LibraryItem(group.Key, true, entry, choices,
                 installed, _bundledIcons.GetValueOrDefault(group.Key), LoadSdkIcon(entry));
         }).ToList();
         foreach (var manifest in _service.Paths.Manifests.Where(path => library.ExtensionFor(path) == null))
