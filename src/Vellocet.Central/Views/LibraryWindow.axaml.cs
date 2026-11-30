@@ -13,7 +13,8 @@ using Vellocet.Central.Updates;
 namespace Vellocet.Central.Views;
 
 internal sealed record LibraryItem(
-    string Id, bool IsExtension, string? Entry, LibraryPackage[] Releases, LibraryPackage? Installed, Bitmap? Icon)
+    string Id, bool IsExtension, string? Entry, LibraryPackage[] Releases, LibraryPackage? Installed,
+    Bitmap? BundledIcon, Bitmap? InstalledIcon = null)
 {
     private LibraryPackage? Release => Releases.Length == 0 ? null : Releases[0];
 
@@ -25,6 +26,7 @@ internal sealed record LibraryItem(
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
     public bool HasUpdate => CanInstall && CanOpen;
     public bool CanAct => CanOpen || CanInstall;
+    public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
     public string ActionLabel => CanInstall ? CanOpen ? "Update" : "Install" : CanOpen ? "Open" : "Unavailable";
     public string ActionName => ActionLabel + " " + Name;
@@ -42,7 +44,7 @@ internal sealed record LibraryItem(
     Justification = "The window closes the icons and cancels the active installation.")]
 public partial class LibraryWindow : Window
 {
-    private readonly Dictionary<string, Bitmap> _appIcons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Bitmap> _bundledIcons = new(StringComparer.Ordinal);
     private LauncherService _service;
     private LibraryItem[] _software = [];
     private LibraryItem[] _sdks = [];
@@ -62,7 +64,7 @@ public partial class LibraryWindow : Window
             var file = Path.GetFileName(uri.AbsolutePath);
             if (!file.EndsWith(suffix, StringComparison.Ordinal)) continue;
             using var image = AssetLoader.Open(uri);
-            _appIcons.Add(file[..^suffix.Length], new Bitmap(image));
+            _bundledIcons.Add(file[..^suffix.Length], new Bitmap(image));
         }
         InitializeComponent();
         Navigation.SelectionChanged += (_, _) => ShowPage();
@@ -78,8 +80,8 @@ public partial class LibraryWindow : Window
             poll.Stop();
             _closed = true;
             _install?.Cancel();
-            foreach (var icon in _appIcons.Values) icon.Dispose();
-            foreach (var sdk in _sdks) sdk.Icon?.Dispose();
+            foreach (var icon in _bundledIcons.Values) icon.Dispose();
+            foreach (var sdk in _sdks) sdk.InstalledIcon?.Dispose();
         };
     }
 
@@ -109,14 +111,14 @@ public partial class LibraryWindow : Window
         var releases = library.Available.ToDictionary(package => package.Id, StringComparer.Ordinal);
         var editor = _service.Paths.OpenEditorExecutable;
         var vertex = new LibraryItem("vertex", false, File.Exists(editor) ? editor : null,
-            SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _appIcons.GetValueOrDefault("vertex"));
+            SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _bundledIcons.GetValueOrDefault("vertex"));
         _software = [vertex, .. releases.Values.Concat(local.Values)
             .Where(package => package.IsSoftware && !package.IsVertex).Select(package => package.Id)
             .Distinct(StringComparer.Ordinal).Select(id =>
             {
                 var installed = local.GetValueOrDefault(id);
                 return new LibraryItem(id, false, library.InstalledEntry(installed),
-                    SelectReleases(releases, [id]), installed, _appIcons.GetValueOrDefault(id));
+                    SelectReleases(releases, [id]), installed, _bundledIcons.GetValueOrDefault(id));
             })];
 
         var sdks = releases.Values.Concat(local.Values).Where(package => !package.IsSoftware)
@@ -129,11 +131,11 @@ public partial class LibraryWindow : Window
                 .FirstOrDefault(package => library.InstalledEntry(package) != null);
             var entry = library.InstalledEntry(installed);
             return new LibraryItem(group.Key, true, entry, SelectReleases(releases, installed == null ? variants : [installed.Id]),
-                installed, LoadSdkIcon(entry));
+                installed, _bundledIcons.GetValueOrDefault(group.Key), LoadSdkIcon(entry));
         }).ToList();
         foreach (var manifest in _service.Paths.Manifests.Where(path => library.ExtensionFor(path) == null))
         {
-            sdks.Add(new LibraryItem("", true, manifest, [], null, LoadSdkIcon(manifest)));
+            sdks.Add(new LibraryItem("", true, manifest, [], null, null, LoadSdkIcon(manifest)));
         }
 
         var previous = _sdks;
@@ -141,7 +143,7 @@ public partial class LibraryWindow : Window
         AppsUpdates.IsVisible = _software.Any(item => item.HasUpdate);
         ExtensionsUpdates.IsVisible = _sdks.Any(item => item.HasUpdate);
         ShowPage();
-        foreach (var sdk in previous) sdk.Icon?.Dispose();
+        foreach (var sdk in previous) sdk.InstalledIcon?.Dispose();
     }
 
     private static LibraryPackage[] SelectReleases(Dictionary<string, LibraryPackage> releases, string[] ids) =>
