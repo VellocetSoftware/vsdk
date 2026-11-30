@@ -126,7 +126,11 @@
             <StackPanel Spacing="12">
               <TextBlock Text="Vellocet account" FontSize="16" FontWeight="SemiBold" />
               <TextBlock Text="View your package access and redeem keys." Classes="packageDetail" />
-              <Button Content="Manage account" Classes="primary packageAction" Click="AccountClicked" />
+              <TextBlock x:Name="AccountEmail" IsVisible="False" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="SessionAction" Content="Sign in" Classes="primary packageAction" Click="SessionClicked" />
+                <Button Content="Manage account" Classes="packageAction" Click="AccountClicked" />
+              </StackPanel>
             </StackPanel>
           </Border>
         </StackPanel>

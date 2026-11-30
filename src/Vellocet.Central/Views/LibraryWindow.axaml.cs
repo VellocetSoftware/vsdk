@@ -42,7 +42,6 @@ internal sealed record LibraryItem(
     Justification = "The window closes the icons and cancels the active installation.")]
 public partial class LibraryWindow : Window
 {
-    private static readonly Uri AccountUrl = new("https://central.vellocetsoftware.com/central/account");
     private readonly Bitmap _vertexIcon;
     private LauncherService _service;
     private LibraryItem[] _software = [];
@@ -154,6 +153,10 @@ public partial class LibraryWindow : Window
         PackageList.IsVisible = page != 2;
         EmptyLibrary.IsVisible = page == 1 && _sdks.Length == 0;
         AccountPanel.IsVisible = page == 2;
+        var email = AccountPackageAccess.Email;
+        AccountEmail.IsVisible = email != null;
+        AccountEmail.Text = email;
+        SessionAction.Content = email == null ? "Sign in" : "Sign out";
     }
 
     private async void PackageActionClicked(object? sender, RoutedEventArgs args)
@@ -192,9 +195,16 @@ public partial class LibraryWindow : Window
             await InstallAsync(item, fromFile: true);
     }
 
+    private async void SessionClicked(object? sender, RoutedEventArgs args)
+    {
+        if (AccountPackageAccess.Email == null) await new AccountSignInWindow().ShowDialog<bool>(this);
+        else AccountPackageAccess.SignOut();
+        ShowPage();
+    }
+
     private async void AccountClicked(object? sender, RoutedEventArgs args)
     {
-        try { await OpenBrowserAsync(AccountUrl); }
+        try { await OpenBrowserAsync(AccountPackageAccess.AccountUrl); }
         catch (Exception error) { ShowStatus(error.Message); }
     }
 
@@ -249,6 +259,16 @@ public partial class LibraryWindow : Window
                 if (source == null) return;
                 CancelInstall.IsVisible = true;
                 package = await MatchPackageAsync(item.Releases, source, operation.Token);
+            }
+            else if (package.RequiresAuthorization && package.Id == "stereoform")
+            {
+                download = await AccountPackageAccess.DownloadAsync(package, operation.Token);
+                if (download == null)
+                {
+                    if (!await new AccountSignInWindow().ShowDialog<bool>(this)) return;
+                    download = await AccountPackageAccess.DownloadAsync(package, operation.Token)
+                        ?? throw new InvalidOperationException("Your session expired. Sign in again.");
+                }
             }
             else if (package.RequiresAuthorization)
             {

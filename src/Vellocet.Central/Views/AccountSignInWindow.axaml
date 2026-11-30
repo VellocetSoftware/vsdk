@@ -1,0 +1,15 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Vellocet.Central.Views.AccountSignInWindow" Title="Vellocet account"
+        Icon="/Assets/vellocet-logo.ico" WindowStartupLocation="CenterOwner" Width="420"
+        CanResize="False" SizeToContent="Height" Background="{DynamicResource Vellocet.Surface.Base}">
+  <StackPanel Margin="24" Spacing="12">
+    <TextBlock x:Name="Heading" Text="Sign in to Vellocet Central" FontSize="20" FontWeight="SemiBold"/>
+    <TextBlock x:Name="FieldLabel" Text="Email address" TextWrapping="Wrap"/>
+    <TextBox x:Name="Input" MaxLength="320" AutomationProperties.LabeledBy="{Binding #FieldLabel}"/>
+    <TextBlock x:Name="Status" IsVisible="False" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button x:Name="ContinueButton" Content="Email me a code" Classes="primary" IsDefault="True" Click="ContinueClicked"/>
+      <Button x:Name="Restart" Content="Use another email" IsVisible="False" Click="RestartClicked"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

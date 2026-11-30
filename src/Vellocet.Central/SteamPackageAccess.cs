@@ -69,7 +69,7 @@ internal static class SteamPackageAccess
                 if (response.StatusCode == HttpStatusCode.Unauthorized)
                     throw new InvalidOperationException("Steam could not confirm your sign-in. Reopen Central from Steam.");
                 response.EnsureSuccessStatusCode();
-                var download = await response.Content.ReadFromJsonAsync<InstallDownload>(cancellation);
+                var download = await response.Content.ReadFromJsonAsync<PackageDownload>(cancellation);
                 var index = Array.IndexOf(names, download?.FileName);
                 if (index < 0 || download?.Url is not { IsAbsoluteUri: true, Scheme: "https", UserInfo.Length: 0 } url)
                     throw new InvalidDataException("The package download could not be verified.");
@@ -87,5 +87,4 @@ internal static class SteamPackageAccess
     }
 
     private sealed record InstallRequest(uint AppId, string Ticket, string[] Archives);
-    private sealed record InstallDownload(string FileName, Uri Url);
 }

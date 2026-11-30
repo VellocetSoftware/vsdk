@@ -131,7 +131,7 @@ internal sealed class PackageLibrary
     {
         if (!Available.Contains(package)) throw new InvalidDataException("This package is unavailable for this computer.");
         if (source is null && package.RequiresAuthorization && authorizedDownload is null)
-            throw new InvalidOperationException("This package requires Steam authorization.");
+            throw new InvalidOperationException("Sign in to install this package.");
 
         var root = Path.Combine(_root, package.Id);
         Directory.CreateDirectory(root);
