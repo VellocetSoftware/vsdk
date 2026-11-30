@@ -29,6 +29,19 @@
         <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     </PropertyGroup>
 
+    <PropertyGroup>
+        <SteamworksPlatform>macos</SteamworksPlatform>
+        <SteamworksPlatform Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And '$(OS)' == 'Windows_NT')">windows</SteamworksPlatform>
+        <SteamworksNativeLibrary Condition="'$(SteamworksPlatform)' == 'windows'">steam_api64.dll</SteamworksNativeLibrary>
+        <SteamworksNativeLibrary Condition="'$(SteamworksPlatform)' == 'macos'">libsteam_api.dylib</SteamworksNativeLibrary>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Reference Include="Steamworks.NET" HintPath="../../vendor/steamworks/$(SteamworksPlatform)/Steamworks.NET.dll"/>
+        <None Include="../../vendor/steamworks/$(SteamworksPlatform)/$(SteamworksNativeLibrary)" Link="$(SteamworksNativeLibrary)"
+              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>
+    </ItemGroup>
+
     <ItemGroup>
         <AvaloniaResource Include="Assets/*.png;Assets/*.ico"/>
     </ItemGroup>

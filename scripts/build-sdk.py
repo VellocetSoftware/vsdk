@@ -48,16 +48,19 @@ def publish_launcher(root, destination, runtime):
         symbol.unlink()
     executable = publish / ("VSDK.exe" if windows else "VSDK")
     assert executable.is_file() and executable.stat().st_size > 1_000_000, "Expected a bundled Vellocet Central application."
+    steamworks_license = root / "vendor/steamworks/LICENSE.md"
     if windows:
-        assert {path.name for path in publish.iterdir()} == {"VSDK.exe"}, "Loose launcher dependencies remain."
+        assert {path.name for path in publish.iterdir()} == {"VSDK.exe", "steam_api64.dll"}, "Unexpected Windows launcher contents."
+        shutil.copy2(steamworks_license, publish / "Steamworks.NET-LICENSE.txt")
         return
     assert not list(publish.rglob("*.dll")), "Managed launcher assemblies must be embedded in the executable."
-    for name in ("libAvaloniaNative.dylib", "libSkiaSharp.dylib", "libHarfBuzzSharp.dylib"):
+    for name in ("libAvaloniaNative.dylib", "libSkiaSharp.dylib", "libHarfBuzzSharp.dylib", "libsteam_api.dylib"):
         assert (publish / name).is_file() and (publish / name).stat().st_size, f"Missing {name}"
     executable.chmod(0o755)
     resources = application / "Contents/Resources"
     resources.mkdir()
     shutil.copy2(root / "src/Vellocet.Central/Assets/vellocet-logo.icns", resources / "VSDK.icns")
+    shutil.copy2(steamworks_license, resources / "Steamworks.NET-LICENSE.txt")
     with (application / "Contents/Info.plist").open("wb") as output:
         plistlib.dump({
             "CFBundleIdentifier": "com.vellocet.vsdk", "CFBundleName": "Vellocet Central",

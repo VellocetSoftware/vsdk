@@ -129,10 +129,10 @@ LICENSE.txt
 
 ### Independently installed software and extensions
 
-The ANEURISM IV Tool and Grimwar Playtest launch option use the Central-only
-depot. Central presents **Software** for Vertex, **Extensions** for game
-authoring packs, and **Account** for email sign-in and key redemption. It verifies each archive against the digest in the launcher's
-catalog and installs it in the user's Central library. Each game extension
+The Steam launcher installs separately from the apps and game extensions.
+Central presents **Apps** for Vertex, **Extensions** for authoring packs, and
+**Account** for Vellocet sign-in and key redemption. It verifies each package
+against the digest in the launcher catalog before installing it. Each game extension
 uses the Vertex revision it was built with. Installed tools can open offline.
 
 TeamCity's **Vellocet Central and SDK Downloads** and **Grimwar Playtest Central
@@ -141,9 +141,9 @@ and SDK Downloads** jobs produce three release inputs:
 - `central-launcher.zip` contains the Steam depot files. Its `Launcher/` paths
   are the same as the existing tool launcher paths.
 - `central-private/` contains archives to upload as private objects under
-  `central/private/` in Spaces. Launch each protected download from Central.
-  Steam verifies game ownership, and a Vellocet account can use keys for
-  key-enabled downloads. After downloading, select **Install archive**.
+  `central/private/` in Spaces. Central checks game ownership through the Steam
+  client and downloads authorized packages directly. An existing `.vcp` package
+  can be selected from **Install from file** in the package menu.
 - `private-downloads.json` supplies the release policies for Nexus. Combine the
   `packages` arrays from both builds and set the compact JSON as
   `NEXUS_CENTRAL_RELEASE_POLICY_JSON`. Configure a publisher key with General API
@@ -151,10 +151,21 @@ and SDK Downloads** jobs produce three release inputs:
   `NEXUS_CENTRAL_DOWNLOADS_ENABLED`. Set
   `NEXUS_CENTRAL_PLAYTEST_DOWNLOADS_ENABLED` for the active Playtest window.
 
+Merge the catalogs from the approved game release jobs before uploading
+the launcher depot. Use the same Vertex revision for every included extension.
+The protected downloads keep their original archive names and checksums.
+
+```sh
+python3 scripts/package-release.py \
+  --catalog aiv/central-library.json \
+  --catalog grimwar/central-library.json \
+  --private-download-base https://central.vellocetsoftware.com/central/download \
+  --output steam-depot/central-library.json
+```
+
 Pass `--key-package <id>` to the release packager to permit account keys for a
 private package. Once that policy is published, Nexus administrators issue keys
-under **Nexus users → Package keys**. In Central, choose **Account → Open Nexus
-account** and redeem the key. Use the same browser for the package download.
+under **Nexus users → Package keys**. In Central, choose **Account → Manage account** and redeem the key. Use the same browser for the package download.
 
 An approved public Vertex build can use the CDN. Set
 `env.CENTRAL_PUBLIC_VERTEX_BASE` to the HTTPS path for the public archives in

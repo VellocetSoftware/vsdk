@@ -77,6 +77,19 @@ class ReleasePackaging(unittest.TestCase):
             self.assertEqual([package["keyProduct"] for package in keyed], ["vertex"] * 3 + ["grimwar-playtest"])
             self.assertTrue(all(package["appIds"] == [4617740] for package in keyed))
 
+            duplicate_catalog = root / "repeat.json"
+            write(duplicate_catalog, packaging.read(root / "gated/launcher/central-library.json"))
+            shared = packaging.merge_catalogs([root / "gated/launcher/central-library.json", duplicate_catalog],
+                                              "https://central.example/central/download")
+            self.assertEqual(len(shared["packages"]), 6)
+            self.assertTrue(all(p["download"].startswith("https://central.example/") for p in shared["packages"]))
+            incompatible = packaging.read(duplicate_catalog)
+            incompatible["packages"][0]["name"] = "Conflicting Vertex release"
+            write(duplicate_catalog, incompatible)
+            with self.assertRaisesRegex(ValueError, "Conflicting releases"):
+                packaging.merge_catalogs([root / "gated/launcher/central-library.json", duplicate_catalog],
+                                         "https://central.example/central/download")
+
             write(sdk / "developer-source.json", {"private": True})
             with self.assertRaisesRegex(ValueError, "Developer compiler metadata"):
                 packaging.release(toolkit, [sdk], "https://nexus.example/central/download", None, root / "rejected")

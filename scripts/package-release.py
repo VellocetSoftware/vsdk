@@ -14,7 +14,7 @@ RUNTIMES = ("win-x64", "osx-arm64", "osx-x64")
 PRODUCTS = {
     ("com.vellocet.aneurism-iv", 2773280): ("aneurism-iv", "ANEURISM IV SDK"),
     ("com.vellocet.grimwar", 4219460): ("grimwar", "Grimwar SDK"),
-    ("com.vellocet.grimwar", 4617740): ("grimwar-playtest", "Grimwar Playtest SDK"),
+    ("com.vellocet.grimwar", 4617740): ("grimwar-playtest", "Grimwar SDK"),
 }
 
 
@@ -190,19 +190,65 @@ def release(toolkit_path, sdk_paths, private_base, public_vertex_base, output, k
         stage.rename(output)
 
 
+
+def merge_catalogs(paths, private_base):
+    """Assemble one catalog from independently validated release artifacts."""
+    base = destination_url(private_base)
+    packages = {}
+    for path in paths:
+        catalog = read(path)
+        if catalog.get("formatVersion") != 1 or catalog.get("startupUpdates") is not True:
+            raise ValueError(f"Expected a Central release catalog: {path}")
+        for record in catalog["packages"]:
+            package = dict(record)
+            runtime = package["runtime"]
+            package_id = package["id"]
+            if runtime not in RUNTIMES or not re.fullmatch("[a-z][a-z0-9-]{0,47}", package_id):
+                raise ValueError(f"Invalid package identifier or runtime in {path}")
+            digest = package["sha256"]
+            if not re.fullmatch("[a-f0-9]{64}", digest) or any(
+                    type(package[key]) is not int or package[key] <= 0 for key in ("bytes", "unpackedBytes")):
+                raise ValueError(f"Invalid archive metadata for {package_id}")
+            package["download"] = destination_url(package["download"])
+            if package["browserDownload"]:
+                filename = PurePosixPath(urlsplit(package["download"]).path).name
+                if not re.fullmatch(r"[a-z0-9-]+-" + digest + r"[.]zip", filename):
+                    raise ValueError(f"Protected archive does not match its checksum for {package_id}")
+                package["download"] = base + "/" + filename
+            key = package_id, runtime
+            if packages.setdefault(key, package) != package:
+                raise ValueError(f"Conflicting releases for {package_id} on {runtime}")
+    if not packages:
+        raise ValueError("Supply at least one nonempty release catalog.")
+    for (package_id, runtime), package in packages.items():
+        if package.get("sdkManifest") and package.get("vertexVersion") != packages.get(("vertex", runtime), {}).get("version"):
+            raise ValueError(f"{package_id} does not match the published Vertex release on {runtime}")
+    return {"formatVersion": 1, "startupUpdates": True, "packages": list(packages.values())}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--toolkit", type=Path, required=True)
-    parser.add_argument("--sdk", type=Path, action="append", required=True,
+    parser.add_argument("--toolkit", type=Path)
+    parser.add_argument("--sdk", type=Path, action="append",
                         help="Public SDK distribution produced with this toolkit. Repeat for additional games.")
+    parser.add_argument("--catalog", type=Path, action="append",
+                        help="Merge published Central catalogs. Repeat for each release.")
     parser.add_argument("--private-download-base", required=True,
-                        help="Nexus HTTPS download route, ending with /central/download.")
+                        help="Protected HTTPS download route ending with /central/download.")
     parser.add_argument("--public-vertex-base",
                         help="HTTPS directory for Vertex archives approved for public distribution.")
     parser.add_argument("--key-package", action="append", default=[],
                         help="Allow Vellocet account keys for a private package ID. Repeat for additional packages.")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
+    if args.catalog:
+        if args.toolkit or args.sdk or args.public_vertex_base or args.key_package:
+            parser.error("Catalog merging takes --catalog, --private-download-base, and an output file.")
+        write(args.output, merge_catalogs(args.catalog, args.private_download_base))
+        print(f"Shared Central catalog ready at {args.output}")
+        return
+    if not args.toolkit or not args.sdk:
+        parser.error("Supply --toolkit and at least one --sdk to create release files.")
     release(args.toolkit, args.sdk, args.private_download_base, args.public_vertex_base, args.output, args.key_package)
     print(f"Launcher and independent packages ready in {args.output}")
 

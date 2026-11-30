@@ -1,32 +1,282 @@
 // Copyright (c) 2026 Vellocet Corporation. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Vellocet-Proprietary
 
+using System.Security.Cryptography;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Vellocet.Central.Updates;
 
 namespace Vellocet.Central.Views;
 
 internal sealed record LibraryItem(
-    bool IsExtension, string? Entry, LibraryPackage? Release, LibraryPackage? Installed)
+    string Id, bool IsExtension, string? Entry, LibraryPackage[] Releases, LibraryPackage? Installed, Bitmap? Icon)
 {
-    public Bitmap? Icon { get; } = IsExtension ? LoadIcon(Entry) : null;
-    public string Name => Release?.Name ?? Installed?.Name ??
-        Path.GetFileNameWithoutExtension(Entry)!.Replace('_', ' ') + " SDK";
-    public bool IsInstalled => Entry != null;
-    public bool CanDownload => Release != null && (Installed == null ||
-        (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
-    public bool CanImport => CanDownload && Release!.BrowserDownload;
-    public string DownloadLabel => IsInstalled ? "Update" : "Download";
-    public string DownloadName => DownloadLabel + " " + Name;
-    public string OpenLabel => IsExtension ? "Manage SDK" : "Open " + Name;
-    public string OpenName => IsExtension ? "Manage " + Name : OpenLabel;
-    public string ImportName => "Install " + Name + " archive";
-    public string Description => IsInstalled ? "Installed · Authoring assets and compiler" : "Authoring assets and compiler";
+    private LibraryPackage? Release => Releases.Length == 0 ? null : Releases[0];
 
-    private static Bitmap? LoadIcon(string? manifest)
+    public string Name => Id == "grimwar" ? "Grimwar SDK" : Release?.Name ?? Installed?.Name ?? (Id == "vertex"
+        ? "Vertex"
+        : Path.GetFileNameWithoutExtension(Entry)!.Replace('_', ' ') + " SDK");
+    public bool CanOpen => Entry != null;
+    public bool CanInstall => Release != null && (!CanOpen || Installed != null &&
+        (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
+    public bool CanAct => CanOpen || CanInstall;
+    public bool UsesFallbackIcon => Icon == null;
+    public string ActionLabel => CanInstall ? CanOpen ? "Update" : "Install" : CanOpen ? "Open" : "Unavailable";
+    public string ActionName => ActionLabel + " " + Name;
+    public string OptionsName => Name + " options";
+
+    public string Detail => Id switch
+    {
+        "vertex" => "Map and game content editor",
+        "stereoform" => "Game audio authoring",
+        _ => "Authoring assets and configurations"
+    };
+}
+
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
+    Justification = "The window closes the icons and cancels the active installation.")]
+public partial class LibraryWindow : Window
+{
+    private static readonly Uri AccountUrl = new("https://central.vellocetsoftware.com/central/account");
+    private readonly Bitmap _vertexIcon;
+    private LauncherService _service;
+    private LibraryItem[] _software = [];
+    private LibraryItem[] _sdks = [];
+    private CancellationTokenSource? _install;
+    private bool _closed;
+
+    public LibraryWindow() : this(Program.Service()) { }
+
+    internal LibraryWindow(LauncherService service)
+    {
+        _service = service;
+        using var image = AssetLoader.Open(new Uri($"avares://{typeof(LibraryWindow).Assembly.GetName().Name}/Assets/vertex-library-icon.png"));
+        _vertexIcon = new Bitmap(image);
+        InitializeComponent();
+        Navigation.SelectionChanged += (_, _) => ShowPage();
+        Navigation.SelectedIndex = 0;
+        Refresh();
+        if (Program.Library.Notice is { } notice) ShowStatus(notice);
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _install?.Cancel();
+            _vertexIcon.Dispose();
+            foreach (var sdk in _sdks) sdk.Icon?.Dispose();
+        };
+    }
+
+    private void Refresh()
+    {
+        var library = Program.Library;
+        var local = library.Installed.ToDictionary(package => package.Id, StringComparer.Ordinal);
+        var releases = library.Available.ToDictionary(package => package.Id, StringComparer.Ordinal);
+        var editor = _service.Paths.OpenEditorExecutable;
+        var vertex = new LibraryItem("vertex", false, File.Exists(editor) ? editor : null,
+            SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _vertexIcon);
+        _software = [vertex, .. releases.Values.Concat(local.Values)
+            .Where(package => package.IsSoftware && !package.IsVertex).Select(package => package.Id)
+            .Distinct(StringComparer.Ordinal).Select(id =>
+            {
+                var installed = local.GetValueOrDefault(id);
+                return new LibraryItem(id, false, library.InstalledEntry(installed),
+                    SelectReleases(releases, [id]), installed, null);
+            })];
+
+        var sdks = releases.Values.Concat(local.Values).Where(package => !package.IsSoftware)
+            .GroupBy(package => package.Id == "grimwar-playtest" ? "grimwar" : package.Id, StringComparer.Ordinal)
+            .Select(group =>
+        {
+            var variants = group.Select(package => package.Id).Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal).ToArray();
+            var installed = variants.Select(id => local.GetValueOrDefault(id))
+                .FirstOrDefault(package => library.InstalledEntry(package) != null);
+            var entry = library.InstalledEntry(installed);
+            return new LibraryItem(group.Key, true, entry, SelectReleases(releases, installed == null ? variants : [installed.Id]),
+                installed, LoadSdkIcon(entry));
+        }).ToList();
+        foreach (var manifest in _service.Paths.Manifests.Where(path => library.ExtensionFor(path) == null))
+        {
+            sdks.Add(new LibraryItem("", true, manifest, [], null, LoadSdkIcon(manifest)));
+        }
+
+        var previous = _sdks;
+        _sdks = sdks.ToArray();
+        ShowPage();
+        foreach (var sdk in previous) sdk.Icon?.Dispose();
+    }
+
+    private static LibraryPackage[] SelectReleases(Dictionary<string, LibraryPackage> releases, string[] ids) =>
+        ids.Select(id => releases.GetValueOrDefault(id)).OfType<LibraryPackage>().ToArray();
+
+    private void ShowPage()
+    {
+        var page = Navigation.SelectedIndex;
+        PageTitle.Text = page switch { 1 => "Extensions", 2 => "Account", _ => "Apps" };
+        PageDescription.Text = page switch
+        {
+            1 => "Add game authoring tools to Vertex.",
+            2 => "Manage your Vellocet account.",
+            _ => "Install and open your Vellocet apps."
+        };
+        PackageList.ItemsSource = page == 1 ? _sdks : _software;
+        PackageList.IsVisible = page != 2;
+        EmptyLibrary.IsVisible = page == 1 && _sdks.Length == 0;
+        AccountPanel.IsVisible = page == 2;
+    }
+
+    private async void PackageActionClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { DataContext: LibraryItem item }) return;
+        if (item.CanInstall)
+            await InstallAsync(item, fromFile: false);
+        else if (item.CanOpen)
+            await OpenAsync(item);
+    }
+
+    private async void OpenPackageClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is MenuItem { DataContext: LibraryItem { CanOpen: true } item }) await OpenAsync(item);
+    }
+
+    private async Task OpenAsync(LibraryItem item)
+    {
+        try
+        {
+            if (item.IsExtension)
+            {
+                var service = Program.Service(item.Entry);
+                service.Inspect();
+                await new MainWindow(service).ShowDialog(this);
+            }
+            else if (item.Id == "vertex") _service.OpenEditor();
+            else LauncherService.OpenApplication(item.Entry!, item.Name);
+        }
+        catch (Exception error) { ShowStatus(error.Message); }
+    }
+
+    private async void ImportPackageClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is MenuItem { DataContext: LibraryItem { CanInstall: true } item })
+            await InstallAsync(item, fromFile: true);
+    }
+
+    private async void AccountClicked(object? sender, RoutedEventArgs args)
+    {
+        try { await OpenBrowserAsync(AccountUrl); }
+        catch (Exception error) { ShowStatus(error.Message); }
+    }
+
+    private async Task OpenBrowserAsync(Uri address)
+    {
+        if (!await Launcher.LaunchUriAsync(address))
+            throw new InvalidOperationException("Could not open your browser.");
+    }
+
+    private async Task<string?> PickPackageAsync(string name)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose the " + name + " package",
+            FileTypeFilter = [new FilePickerFileType("Vellocet package") { Patterns = ["*.vcp", "*.vellocetpackage", "*.zip"] }]
+        });
+        using var file = files.Count == 0 ? null : files[0];
+        return file?.TryGetLocalPath();
+    }
+
+    private static async Task<LibraryPackage> MatchPackageAsync(
+        LibraryPackage[] packages, string source, CancellationToken cancellation)
+    {
+        var length = new FileInfo(source).Length;
+        var matches = packages.Where(package => package.Bytes == length).ToArray();
+        if (matches.Length == 1) return matches[0];
+        if (matches.Length > 1)
+        {
+            await using var file = File.OpenRead(source);
+            var digest = Convert.ToHexString(await SHA256.HashDataAsync(file, cancellation));
+            var match = Array.Find(matches, package => package.Sha256.Equals(digest, StringComparison.OrdinalIgnoreCase));
+            if (match != null) return match;
+        }
+        throw new InvalidDataException("The file does not match an available release.");
+    }
+
+    private async Task InstallAsync(LibraryItem item, bool fromFile)
+    {
+        if (_install != null || _closed) return;
+        using var operation = new CancellationTokenSource();
+        _install = operation;
+        PackageList.IsEnabled = false;
+
+        try
+        {
+            var package = item.Releases[0];
+            string? source = null;
+            Uri? download = null;
+            if (fromFile)
+            {
+                source = await PickPackageAsync(item.Name);
+                if (source == null) return;
+                CancelInstall.IsVisible = true;
+                package = await MatchPackageAsync(item.Releases, source, operation.Token);
+            }
+            else if (package.RequiresAuthorization)
+            {
+                CancelInstall.IsVisible = true;
+                ShowStatus("Checking access with Steam…");
+                (package, download) = await SteamPackageAccess.AuthorizeAsync(item.Releases, operation.Token);
+            }
+
+            operation.Token.ThrowIfCancellationRequested();
+            CancelInstall.IsVisible = InstallProgress.IsVisible = true;
+            InstallProgress.IsIndeterminate = false;
+            InstallProgress.Value = 0;
+            ShowStatus((item.CanOpen ? "Updating " : "Installing ") + item.Name + "…");
+            await Program.Library.InstallAsync(package, source, new Progress<int>(percent =>
+            {
+                if (_closed || _install != operation) return;
+                InstallProgress.Value = percent;
+                InstallProgress.IsIndeterminate = percent == 100;
+            }), operation.Token, download);
+            if (_closed) return;
+
+            CentralUpdateProtocol.RememberLauncher(package.Id, Environment.ProcessPath);
+            _service = Program.Service();
+            Refresh();
+            ShowStatus(item.Name + (item.CanOpen ? " is up to date." : " is installed."));
+        }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        {
+            ShowStatus("Installation cancelled.");
+        }
+        catch (HttpRequestException)
+        {
+            ShowStatus("Could not download the package. Check your connection and try again.");
+        }
+        catch (Exception error) { ShowStatus(error.Message); }
+        finally
+        {
+            _install = null;
+            if (!_closed)
+            {
+                PackageList.IsEnabled = true;
+                CancelInstall.IsVisible = InstallProgress.IsVisible = false;
+            }
+        }
+    }
+
+    private void CancelClicked(object? sender, RoutedEventArgs args) => _install?.Cancel();
+
+    private void ShowStatus(string message)
+    {
+        if (_closed) return;
+        LibraryStatus.Text = message;
+        Activity.IsVisible = true;
+    }
+
+    private static Bitmap? LoadSdkIcon(string? manifest)
     {
         if (manifest == null) return null;
         var path = Path.Combine(Path.GetDirectoryName(manifest)!, "library-icon.png");
@@ -38,211 +288,7 @@ internal sealed record LibraryItem(
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            // Optional artwork must not prevent opening the SDK.
             return null;
         }
-    }
-}
-
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable",
-    Justification = "The install operation owns its cancellation source. Closing the window cancels the operation.")]
-public partial class LibraryWindow : Window
-{
-    private LauncherService _service;
-    private LibraryItem[] _sdks = [];
-    private LibraryPackage? _vertexRelease;
-    private CancellationTokenSource? _download;
-    private bool _closed;
-
-    public LibraryWindow() : this(Program.Service()) { }
-
-    internal LibraryWindow(LauncherService service)
-    {
-        _service = service;
-        InitializeComponent();
-        Refresh();
-        if (Program.Library.Notice is { } notice) ShowStatus(notice);
-        Closed += (_, _) =>
-        {
-            _closed = true;
-            _download?.Cancel();
-            foreach (var sdk in _sdks) sdk.Icon?.Dispose();
-        };
-    }
-
-    private void Refresh()
-    {
-        var library = Program.Library;
-        var installed = library.Installed.ToArray();
-        var vertex = installed.FirstOrDefault(package => package.IsVertex);
-        _vertexRelease = library.Available.FirstOrDefault(package => package.IsVertex);
-        OpenEditor.IsVisible = File.Exists(_service.Paths.OpenEditorExecutable);
-        DownloadEditor.IsVisible = _vertexRelease != null && (vertex != null || !OpenEditor.IsVisible) &&
-            (vertex == null || _vertexRelease.IsNewerThan(vertex));
-        DownloadEditor.Content = vertex == null ? "Download Vertex" : "Update Vertex";
-        ImportEditor.IsVisible = DownloadEditor.IsVisible && _vertexRelease!.BrowserDownload;
-        VertexStatus.Text = OpenEditor.IsVisible ? "Installed · Map editor" :
-            DownloadEditor.IsVisible ? "Map editor" : "Map editor · Download unavailable";
-
-        var software = library.Available.Concat(installed).Where(package => package.IsSoftware && !package.IsVertex)
-            .Select(package => package.Id).Distinct(StringComparer.Ordinal);
-        SoftwareList.ItemsSource = software.Select(id =>
-        {
-            var local = installed.FirstOrDefault(package => package.Id == id);
-            return new LibraryItem(false, library.InstalledEntry(local),
-                library.Available.FirstOrDefault(package => package.Id == id), local);
-        }).ToArray();
-
-        var sdks = library.Available.Where(package => !package.IsSoftware).Select(package =>
-        {
-            var local = installed.FirstOrDefault(entry => entry.Id == package.Id);
-            return new LibraryItem(true, library.InstalledEntry(local), package, local);
-        }).ToList();
-        foreach (var manifest in _service.Paths.Manifests.Where(path => sdks.All(sdk => sdk.Entry != path)))
-            sdks.Add(new LibraryItem(true, manifest, null, installed.FirstOrDefault(pkg => library.InstalledEntry(pkg) == manifest)));
-        var previous = _sdks;
-        _sdks = sdks.ToArray();
-        SdkList.ItemsSource = _sdks;
-        EmptyLibrary.IsVisible = _sdks.Length == 0;
-        foreach (var sdk in previous) sdk.Icon?.Dispose();
-    }
-
-    private void OpenEditorClicked(object? sender, RoutedEventArgs args)
-    {
-        try { _service.OpenEditor(); ShowStatus("Opened Vertex."); }
-        catch (Exception error) { ShowStatus(error.Message); }
-    }
-
-    private async void OpenItemClicked(object? sender, RoutedEventArgs args)
-    {
-        if (sender is not Button { DataContext: LibraryItem { Entry: { } entry } item }) return;
-        try
-        {
-            if (item.IsExtension)
-            {
-                var service = Program.Service(entry);
-                service.Inspect();
-                await new MainWindow(service).ShowDialog(this);
-            }
-            else LauncherService.OpenApplication(entry, item.Name);
-        }
-        catch (Exception error) { ShowStatus(error.Message); }
-    }
-
-    private async void DownloadEditorClicked(object? sender, RoutedEventArgs args)
-    {
-        if (_vertexRelease is { } package) await DownloadAsync(package);
-    }
-
-    private async void ImportEditorClicked(object? sender, RoutedEventArgs args)
-    {
-        if (_vertexRelease is { } package) await ImportAsync(package);
-    }
-
-    private async void DownloadClicked(object? sender, RoutedEventArgs args)
-    {
-        if (PackageFrom(sender) is { } package) await DownloadAsync(package);
-    }
-
-    private async void ImportClicked(object? sender, RoutedEventArgs args)
-    {
-        if (PackageFrom(sender) is { } package) await ImportAsync(package);
-    }
-
-    private static LibraryPackage? PackageFrom(object? sender) =>
-        ((sender as Button)?.DataContext as LibraryItem)?.Release;
-
-    private async Task DownloadAsync(LibraryPackage package)
-    {
-        if (!package.BrowserDownload)
-        {
-            await InstallAsync(package, null);
-            return;
-        }
-        await OpenBrowserAsync(package.Download,
-            "Once the download finishes in your browser, choose Install archive.");
-    }
-
-    private async void AccountClicked(object? sender, RoutedEventArgs args) =>
-        await OpenBrowserAsync(new Uri("https://nexus.vellocetsoftware.com/central/account"));
-
-    private async Task OpenBrowserAsync(Uri address, string? status = null)
-    {
-        try
-        {
-            if (!await Launcher.LaunchUriAsync(address))
-                ShowStatus("Could not open the browser.");
-            else if (status != null)
-                ShowStatus(status);
-        }
-        catch (Exception error) { ShowStatus(error.Message); }
-    }
-
-    private async Task ImportAsync(LibraryPackage package)
-    {
-        try
-        {
-            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = "Choose the " + package.Name + " archive",
-                FileTypeFilter = [new FilePickerFileType("Vellocet package") { Patterns = ["*.vellocetpackage", "*.zip"] }]
-            });
-            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await InstallAsync(package, path);
-        }
-        catch (Exception error) { ShowStatus(error.Message); }
-    }
-
-    private async Task InstallAsync(LibraryPackage package, string? source)
-    {
-        if (_download != null || _closed) return;
-
-        using var operation = new CancellationTokenSource();
-        _download = operation;
-        LibraryActions.IsEnabled = false;
-        CancelDownload.IsVisible = DownloadProgress.IsVisible = true;
-        DownloadProgress.Value = 0;
-        ShowStatus("Installing " + package.Name + "…");
-        try
-        {
-            await Program.Library.InstallAsync(package, source, new Progress<int>(percent =>
-            {
-                if (!_closed && _download == operation) DownloadProgress.Value = percent;
-            }), operation.Token);
-            if (_closed) return;
-
-            CentralUpdateProtocol.RememberLauncher(package.Id, Environment.ProcessPath);
-            _service = Program.Service();
-            Refresh();
-            ShowStatus(package.Name + " is installed.");
-        }
-        catch (OperationCanceledException) when (operation.IsCancellationRequested)
-        {
-            if (!_closed) ShowStatus("Install cancelled.");
-        }
-        catch (HttpRequestException)
-        {
-            if (!_closed) ShowStatus("Download failed. Check your connection and try again.");
-        }
-        catch (Exception error)
-        {
-            if (!_closed) ShowStatus(error.Message);
-        }
-        finally
-        {
-            _download = null;
-            if (!_closed)
-            {
-                LibraryActions.IsEnabled = true;
-                CancelDownload.IsVisible = DownloadProgress.IsVisible = false;
-            }
-        }
-    }
-
-    private void CancelClicked(object? sender, RoutedEventArgs args) => _download?.Cancel();
-
-    private void ShowStatus(string message)
-    {
-        LibraryStatus.Text = message;
-        LibraryStatus.IsVisible = true;
     }
 }

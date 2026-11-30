@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Vellocet.Central.Updates;
 
@@ -12,7 +13,8 @@ namespace Vellocet.Central;
 
 internal sealed record LibraryPackage(
     string Id, string Name, string Version, string Runtime, long Bytes, long UnpackedBytes,
-    string Sha256, Uri Download, bool BrowserDownload, string? SdkManifest, string? VertexVersion,
+    string Sha256, Uri Download, [property: JsonPropertyName("browserDownload")] bool RequiresAuthorization,
+    string? SdkManifest, string? VertexVersion,
     long? ReleasedAt = null, long? ReleaseOrder = null)
 {
     internal bool IsVertex => Id == "vertex";
@@ -122,11 +124,11 @@ internal sealed class PackageLibrary
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<int> progress, CancellationToken cancellation)
+    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<int> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
         if (!Available.Contains(package)) throw new InvalidDataException("This package is unavailable for this computer.");
-        if (source is null && package.BrowserDownload)
-            throw new InvalidOperationException("Sign in and download this package from its download page first.");
+        if (source is null && package.RequiresAuthorization && authorizedDownload is null)
+            throw new InvalidOperationException("This package requires Steam authorization.");
 
         var root = Path.Combine(_root, package.Id);
         Directory.CreateDirectory(root);
@@ -150,7 +152,7 @@ internal sealed class PackageLibrary
                 var zip = Path.Combine(staging, "download.zip");
                 if (source is null)
                 {
-                    using var response = await Downloads.GetAsync(package.Download, HttpCompletionOption.ResponseHeadersRead, cancellation)
+                    using var response = await Downloads.GetAsync(authorizedDownload ?? package.Download, HttpCompletionOption.ResponseHeadersRead, cancellation)
                         .ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
                     await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
