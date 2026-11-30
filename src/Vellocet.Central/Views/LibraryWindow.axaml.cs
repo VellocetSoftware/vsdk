@@ -18,9 +18,13 @@ internal sealed record LibraryItem(
 {
     private LibraryPackage? Release => Releases.Length == 0 ? null : Releases[0];
 
-    public string Name => Id == "grimwar" ? "Grimwar SDK" : Release?.Name ?? Installed?.Name ?? (Id == "vertex"
-        ? "Vertex"
-        : Path.GetFileNameWithoutExtension(Entry)!.Replace('_', ' ') + " SDK");
+    public string Name => Id switch
+    {
+        "grimwar" => "Grimwar SDK",
+        "aneurism-iv" => "ANEURISM IV SDK",
+        _ => Release?.Name ?? Installed?.Name ?? (Id == "vertex" ? "Vertex" :
+            Path.GetFileNameWithoutExtension(Entry)!.Replace('_', ' ') + " SDK")
+    };
     public bool CanOpen => Entry != null;
     public bool CanInstall => Release != null && (!CanOpen || Installed != null &&
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
@@ -36,6 +40,7 @@ internal sealed record LibraryItem(
     {
         "vertex" => "Map and game content editor",
         "stereoform" => "Game audio authoring",
+        _ when IsExtension && !CanAct => "No compatible download has been published yet.",
         _ => "Authoring assets and configurations"
     };
 }
@@ -86,6 +91,7 @@ public partial class LibraryWindow : Window
     }
 
     private bool _refreshing;
+    private bool _catalogLoaded;
     private DateTime _lastCheck;
     private async void RefreshCatalog(object? sender, EventArgs args)
     {
@@ -96,7 +102,11 @@ public partial class LibraryWindow : Window
             var loaded = await Program.Library.RefreshCatalogAsync();
             if (!_closed)
             {
-                if (loaded) Refresh();
+                if (loaded)
+                {
+                    _catalogLoaded = true;
+                    Refresh();
+                }
                 else ShowStatus("Could not refresh your library. Check your connection and try again.");
             }
             _lastCheck = DateTime.UtcNow;
@@ -137,6 +147,15 @@ public partial class LibraryWindow : Window
         {
             sdks.Add(new LibraryItem("", true, manifest, [], null, null, LoadSdkIcon(manifest)));
         }
+
+        var hostExtension = Environment.GetEnvironmentVariable("SteamAppId") switch
+        {
+            "5775610" => "aneurism-iv",
+            "4620290" => "grimwar",
+            _ => null
+        };
+        if (_catalogLoaded && hostExtension != null && sdks.All(item => item.Id != hostExtension))
+            sdks.Insert(0, new LibraryItem(hostExtension, true, null, [], null, _bundledIcons.GetValueOrDefault(hostExtension)));
 
         var previous = _sdks;
         _sdks = sdks.ToArray();
