@@ -42,7 +42,7 @@ internal sealed record LibraryItem(
     Justification = "The window closes the icons and cancels the active installation.")]
 public partial class LibraryWindow : Window
 {
-    private readonly Bitmap _vertexIcon;
+    private readonly Dictionary<string, Bitmap> _appIcons = new(StringComparer.Ordinal);
     private LauncherService _service;
     private LibraryItem[] _software = [];
     private LibraryItem[] _sdks = [];
@@ -54,8 +54,16 @@ public partial class LibraryWindow : Window
     internal LibraryWindow(LauncherService service)
     {
         _service = service;
-        using var image = AssetLoader.Open(new Uri($"avares://{typeof(LibraryWindow).Assembly.GetName().Name}/Assets/vertex-library-icon.png"));
-        _vertexIcon = new Bitmap(image);
+        var assembly = typeof(LibraryWindow).Assembly.GetName().Name;
+        var assets = new Uri($"avares://{assembly}/Assets/");
+        const string suffix = "-library-icon.png";
+        foreach (var uri in AssetLoader.GetAssets(assets, null))
+        {
+            var file = Path.GetFileName(uri.AbsolutePath);
+            if (!file.EndsWith(suffix, StringComparison.Ordinal)) continue;
+            using var image = AssetLoader.Open(uri);
+            _appIcons.Add(file[..^suffix.Length], new Bitmap(image));
+        }
         InitializeComponent();
         Navigation.SelectionChanged += (_, _) => ShowPage();
         Navigation.SelectedIndex = 0;
@@ -70,7 +78,7 @@ public partial class LibraryWindow : Window
             poll.Stop();
             _closed = true;
             _install?.Cancel();
-            _vertexIcon.Dispose();
+            foreach (var icon in _appIcons.Values) icon.Dispose();
             foreach (var sdk in _sdks) sdk.Icon?.Dispose();
         };
     }
@@ -101,14 +109,14 @@ public partial class LibraryWindow : Window
         var releases = library.Available.ToDictionary(package => package.Id, StringComparer.Ordinal);
         var editor = _service.Paths.OpenEditorExecutable;
         var vertex = new LibraryItem("vertex", false, File.Exists(editor) ? editor : null,
-            SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _vertexIcon);
+            SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _appIcons.GetValueOrDefault("vertex"));
         _software = [vertex, .. releases.Values.Concat(local.Values)
             .Where(package => package.IsSoftware && !package.IsVertex).Select(package => package.Id)
             .Distinct(StringComparer.Ordinal).Select(id =>
             {
                 var installed = local.GetValueOrDefault(id);
                 return new LibraryItem(id, false, library.InstalledEntry(installed),
-                    SelectReleases(releases, [id]), installed, null);
+                    SelectReleases(releases, [id]), installed, _appIcons.GetValueOrDefault(id));
             })];
 
         var sdks = releases.Values.Concat(local.Values).Where(package => !package.IsSoftware)
