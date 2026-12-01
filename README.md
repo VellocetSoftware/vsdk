@@ -85,9 +85,9 @@ Hub locations and lets users choose a different installation.
 
 ## Distribution
 
-Steam delivers Vellocet Central for Windows x64 and Apple silicon. TeamCity’s **SDK launchers → Update SDK launchers** stages the same launcher for the two Steam tools, ANEURISM IV SDK and Grimwar SDK. The Grimwar tool serves both the retail game and the Playtest. The launch paths are `Launcher/win-x64/Vellocet Central.exe` and `Launcher/osx-arm64/Vellocet Central.app`.
+Steam delivers Vellocet Central for Windows x64 and Apple silicon. In TeamCity, **Vellocet Central → Update SDK launchers** stages both Steam tools. **Promote staged SDK launchers** assigns the tested build IDs to their Steam branches. The Grimwar tool serves both the retail game and the Playtest. The launch paths are `Launcher/win-x64/Vellocet Central.exe` and `Launcher/osx-arm64/Vellocet Central.app`.
 
-**Tool apps → Vertex → Publish Vertex update** publishes the editor independently. Each game build qualifies its own authoring extension. Public game promotion checks for a compatible Vertex release and activates that extension after Steam confirms the live game build.
+Vertex and Stereoform each have a **Publish** action under **Tool apps**. Game client releases register their matching extension by Steam build ID. For existing client builds, use **Publish SDK for existing game build** in Vellocet Central. See the [TeamCity release guide](https://github.com/VellocetSoftware/build-infra#operator-entry-points).
 
 Central reads the online product catalog, verifies every downloaded archive and installs it directly. Players can also import a signed-in download saved as a `.vcp` file. Installed software and extensions open offline.
 
