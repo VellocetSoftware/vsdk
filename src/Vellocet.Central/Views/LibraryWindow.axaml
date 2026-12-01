@@ -63,12 +63,13 @@
             <Button Content="{Binding ActionLabel}" Classes="primary packageAction"
                     IsEnabled="{Binding CanAct}" AutomationProperties.Name="{Binding ActionName}" Click="PackageActionClicked" />
             <Button Content="⋯" FontSize="18" Width="38" MinHeight="38" Padding="0"
-                    IsVisible="{Binding CanInstall}" AutomationProperties.Name="{Binding OptionsName}">
+                    IsVisible="{Binding HasOptions}" AutomationProperties.Name="{Binding OptionsName}">
               <Button.Flyout>
                 <MenuFlyout>
                   <MenuItem Header="Open" IsVisible="{Binding CanOpen}"
                             Click="OpenPackageClicked" />
-                  <MenuItem Header="Install from file…" Click="ImportPackageClicked" />
+                  <MenuItem Header="Choose game build…" IsVisible="{Binding CanChooseBuild}" Click="ChooseBuildClicked" />
+                  <MenuItem Header="Install from file…" IsVisible="{Binding CanInstall}" Click="ImportPackageClicked" />
                 </MenuFlyout>
               </Button.Flyout>
             </Button>

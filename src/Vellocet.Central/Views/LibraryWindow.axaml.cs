@@ -14,7 +14,7 @@ namespace Vellocet.Central.Views;
 
 internal sealed record LibraryItem(
     string Id, bool IsExtension, string? Entry, LibraryPackage[] Releases, LibraryPackage? Installed,
-    Bitmap? BundledIcon, Bitmap? InstalledIcon = null)
+    Bitmap? BundledIcon, Bitmap? InstalledIcon = null, GameBuildChoice? Target = null)
 {
     private LibraryPackage? Release => Releases.Length == 0 ? null : Releases[0];
 
@@ -29,6 +29,8 @@ internal sealed record LibraryItem(
     public bool CanInstall => Release != null && (Entry == null || Installed != null &&
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
     public bool HasUpdate => CanInstall && Installed != null;
+    public bool CanChooseBuild => IsExtension && Id is "aneurism-iv" or "grimwar";
+    public bool HasOptions => CanInstall || CanChooseBuild;
     public bool CanAct => CanOpen || CanInstall;
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
@@ -40,6 +42,7 @@ internal sealed record LibraryItem(
     {
         "vertex" => "Map and game content editor",
         "stereoform" => "Game audio authoring",
+        _ when Target != null && CanAct => Target.ToString(),
         _ when IsExtension && !CanAct => "No compatible download has been published yet.",
         _ => "Authoring assets and configurations"
     };
@@ -137,6 +140,8 @@ public partial class LibraryWindow : Window
         {
             var variants = group.Select(package => package.Id).Distinct(StringComparer.Ordinal)
                 .Order(StringComparer.Ordinal).ToArray();
+            var target = library.Targets.GetValueOrDefault(group.Key);
+            if (target != null) variants = [target.Product];
             var installed = variants.Select(id => local.GetValueOrDefault(id))
                 .FirstOrDefault(package => library.InstalledEntry(package) != null);
             var choices = SelectReleases(releases, variants);
@@ -144,7 +149,7 @@ public partial class LibraryWindow : Window
             var entry = installed != null && library.GameBuilds.ContainsKey(installed.Id) &&
                 !releases.ContainsKey(installed.Id) ? null : library.InstalledEntry(installed);
             return new LibraryItem(group.Key, true, entry, choices,
-                installed, _bundledIcons.GetValueOrDefault(group.Key), LoadSdkIcon(entry));
+                installed, _bundledIcons.GetValueOrDefault(group.Key), LoadSdkIcon(entry), target);
         }).ToList();
         foreach (var manifest in _service.Paths.Manifests.Where(path => library.ExtensionFor(path) == null))
         {
@@ -157,8 +162,14 @@ public partial class LibraryWindow : Window
             "4620290" => "grimwar",
             _ => null
         };
-        if (_catalogLoaded && hostExtension != null && sdks.All(item => item.Id != hostExtension))
-            sdks.Insert(0, new LibraryItem(hostExtension, true, null, [], null, _bundledIcons.GetValueOrDefault(hostExtension)));
+        if (_catalogLoaded)
+        {
+            foreach (var id in library.BuildProducts.Append(hostExtension)
+                .Select(id => id == "grimwar-playtest" ? "grimwar" : id).Distinct(StringComparer.Ordinal))
+                if (id is "aneurism-iv" or "grimwar" && sdks.All(item => item.Id != id))
+                    sdks.Add(new LibraryItem(id, true, null, [], null, _bundledIcons.GetValueOrDefault(id),
+                        Target: library.Targets.GetValueOrDefault(id)));
+        }
 
         var previous = _sdks;
         _sdks = sdks.ToArray();
@@ -219,6 +230,38 @@ public partial class LibraryWindow : Window
             else LauncherService.OpenApplication(item.Entry!, item.Name);
         }
         catch (Exception error) { ShowStatus(error.Message); }
+    }
+
+    private async void ChooseBuildClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not MenuItem { DataContext: LibraryItem { CanChooseBuild: true } item } || _install != null) return;
+        try
+        {
+            var library = Program.Library;
+            var choices = await PackageLibrary.BuildChoicesAsync(item.Id);
+            if (choices.Length == 1 && item.Target == null)
+            {
+                ShowStatus("No builds have a published " + item.Name + " yet.");
+                return;
+            }
+            var picker = new ComboBox { ItemsSource = choices, SelectedItem = choices.FirstOrDefault(c => c == item.Target) ?? choices[0],
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
+            var use = new Button { Content = "Use this build", Classes = { "primary" } };
+            var dialog = new Window { Title = item.Name + " · Game build", Width = 380, SizeToContent = SizeToContent.Height,
+                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 14, Children =
+                    { new TextBlock { Text = "Game build", FontSize = 18 }, picker, use } } };
+            use.Click += (_, _) => dialog.Close(true);
+            if (!await dialog.ShowDialog<bool>(this) || picker.SelectedItem is not GameBuildChoice selected) return;
+            library.ChooseBuild(item.Id, selected);
+            if (await library.RefreshCatalogAsync()) Refresh();
+            else ShowStatus("Could not refresh your library. Check your connection and try again.");
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or HttpRequestException or
+            TaskCanceledException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            ShowStatus("Could not load game builds. " + error.Message);
+        }
     }
 
     private async void ImportPackageClicked(object? sender, RoutedEventArgs args)

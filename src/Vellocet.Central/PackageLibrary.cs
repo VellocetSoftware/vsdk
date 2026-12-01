@@ -37,7 +37,13 @@ internal sealed record LibraryPackage(
     }
 }
 
-internal sealed record PackageCatalog(int FormatVersion, LibraryPackage[] Packages);
+internal sealed record PackageCatalog(int FormatVersion, LibraryPackage[] Packages, string[]? BuildProducts = null);
+
+internal sealed record GameBuildChoice(string Product, string Build)
+{
+    public override string ToString() => Product == "" ? "Automatic (installed game)" :
+        (Product == "grimwar-playtest" ? "Grimwar Playtest · " : Product == "grimwar" ? "Grimwar · " : "") + "Build " + Build;
+}
 
 internal sealed class PackageLibrary
 {
@@ -46,6 +52,8 @@ internal sealed class PackageLibrary
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private static readonly HttpClient Downloads = new();
     private readonly string _root;
+    private static readonly SemaphoreSlim CatalogRefresh = new(1, 1);
+    private const string CatalogOrigin = "https://central.vellocetsoftware.com/central";
 
     internal static string Runtime { get; } =
         (OperatingSystem.IsMacOS() ? "osx-" : OperatingSystem.IsWindows() ? "win-" : "linux-") +
@@ -60,20 +68,76 @@ internal sealed class PackageLibrary
 
     internal async Task<bool> RefreshCatalogAsync()
     {
+        await CatalogRefresh.WaitAsync().ConfigureAwait(false);
         try
         {
             var games = InstalledGameBuilds.Find();
+            var targets = new Dictionary<string, GameBuildChoice>();
+            foreach (var group in new[] { "aneurism-iv", "grimwar" })
+            {
+                var file = TargetFile(group);
+                if (!File.Exists(file)) continue;
+                var fields = File.ReadAllLines(file);
+                if (fields.Length != 2 || !ProductsFor(group).Contains(fields[0]) || !ValidBuild(fields[1])) continue;
+                games[fields[0]] = fields[1];
+                targets[group] = new(fields[0], fields[1]);
+            }
             var query = string.Join("&", games.Select(game => game.Key + "=" + game.Value));
-            var json = await CatalogClient.GetStringAsync("https://central.vellocetsoftware.com/central/catalog" +
+            var json = await CatalogClient.GetStringAsync(CatalogOrigin + "/catalog" +
                 (query.Length == 0 ? "" : "?" + query));
             if (!ApplyCatalog(json)) return false;
             GameBuilds = games;
+            Targets = targets;
             return true;
         }
         catch (Exception error) when (CatalogError(error) || error is HttpRequestException or TaskCanceledException or UnauthorizedAccessException)
         {
             return false;
         }
+        finally { CatalogRefresh.Release(); }
+    }
+
+    private static bool ValidBuild(string build) => build.Length is > 0 and <= 19 && build[0] != '0' && build.All(char.IsAsciiDigit);
+
+    private static string[] ProductsFor(string group) => group switch
+    {
+        "aneurism-iv" => ["aneurism-iv"],
+        "grimwar" => ["grimwar", "grimwar-playtest"],
+        _ => throw new ArgumentException("Unknown game.", nameof(group))
+    };
+
+    private string TargetFile(string group) => Path.Combine(_root, group, "target-build.txt");
+
+    internal static async Task<GameBuildChoice[]> BuildChoicesAsync(string group)
+    {
+        var choices = new List<GameBuildChoice> { new("", "") };
+        foreach (var product in ProductsFor(group))
+        {
+            var json = await CatalogClient.GetStringAsync(CatalogOrigin + "/builds/" + product);
+            var builds = JsonSerializer.Deserialize<string[]>(json) ?? [];
+            choices.AddRange(builds.Where(ValidBuild).Select(build => new GameBuildChoice(product, build)));
+        }
+        return choices.ToArray();
+    }
+
+    internal void ChooseBuild(string group, GameBuildChoice choice)
+    {
+        var products = ProductsFor(group);
+        var path = TargetFile(group);
+        if (choice.Product.Length == 0)
+        {
+            if (File.Exists(path)) File.Delete(path);
+            return;
+        }
+        if (!products.Contains(choice.Product) || !ValidBuild(choice.Build)) throw new InvalidDataException("Invalid game build.");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = path + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.WriteAllLines(temporary, [choice.Product, choice.Build]);
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { File.Delete(temporary); }
     }
 
     private static bool CatalogError(Exception error) => error is JsonException or IOException or InvalidDataException or ArgumentException;
@@ -89,9 +153,13 @@ internal sealed class PackageLibrary
             if (!package.RequiresAuthorization || package.Download.GetLeftPart(UriPartial.Authority) != "https://central.vellocetsoftware.com" ||
                 !package.Download.AbsolutePath.StartsWith("/central/download/", StringComparison.Ordinal)) return false;
         }
+        BuildProducts = catalog.BuildProducts ?? [];
         Available = updates.Values.ToArray();
         return true;
     }
+
+    internal IReadOnlyDictionary<string, GameBuildChoice> Targets { get; private set; } = new Dictionary<string, GameBuildChoice>();
+    internal string[] BuildProducts { get; private set; } = [];
 
     internal IReadOnlyDictionary<string, string> GameBuilds { get; private set; } = new Dictionary<string, string>();
 
