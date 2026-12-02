@@ -5,12 +5,13 @@ module spawn_door_set:
     ref audio: env_ambient match Audio
     const open_audio_event = "Play_amb_slidedoors_open"
     const close_audio_event = "Play_amb_slidedoors_close"
+    const close_grace = 0.5s
     state occupied_triggers: int = 0
 
     server on trigger.start_touch_all:
         occupied_triggers = occupied_triggers + 1
         if occupied_triggers == 1:
-            doors.open
+            open()
 
     client on sound_door.opening:
         audio.stop
@@ -19,22 +20,28 @@ module spawn_door_set:
     server on trigger.end_touch_all:
         if occupied_triggers > 0:
             occupied_triggers = occupied_triggers - 1
-        if occupied_triggers == 0:
-            doors.close
+            if occupied_triggers == 0:
+                schedule close_after_exit after close_grace:
+                    if occupied_triggers == 0:
+                        doors.close
 
     client on sound_door.closing:
         audio.stop
         audio.play(close_audio_event)
 
     input restore_initial_state:
-        occupied_triggers = 0
-        doors.close
         trigger.reset
+        if occupied_triggers == 0:
+            close()
+        else:
+            open()
 
     input open:
+        cancel close_after_exit
         doors.open
 
     input close:
+        cancel close_after_exit
         doors.close
 
     input enable:
@@ -42,6 +49,5 @@ module spawn_door_set:
 
     input disable:
         trigger.disable
-        trigger.reset
         occupied_triggers = 0
-        doors.close
+        close()

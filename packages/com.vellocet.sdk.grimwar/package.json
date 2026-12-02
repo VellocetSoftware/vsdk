@@ -6,6 +6,7 @@
   "unityRelease": "8f1",
   "description": "Grimwar authoring contracts and game profile for the shared Vellocet SDK.",
   "dependencies": {
-    "com.vellocet.sdk": "4.3.2"
+    "com.vellocet.sdk": "4.3.2",
+    "com.vellocet.stereoform": "0.15.1"
   }
 }
