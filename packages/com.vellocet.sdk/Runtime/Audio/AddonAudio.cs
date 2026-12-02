@@ -52,6 +52,7 @@ namespace Vellocet.Sdk.Audio
 
     public static class AddonAudioPolicy
     {
+        public const string CatalogRole = "audio-cue";
         public const int MaximumCueCount = 256;
         public const long MaximumSourceFileBytes = 32L * 1024L * 1024L;
         public const long MaximumDecodedBytesPerContent = 256L * 1024L * 1024L;

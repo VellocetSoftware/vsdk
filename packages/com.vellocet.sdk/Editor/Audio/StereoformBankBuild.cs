@@ -73,10 +73,10 @@ namespace Vellocet.Sdk.Editor.Audio
                 File.WriteAllText(request, JsonUtility.ToJson(new Request { owner = owner, cues = sources }));
                 string compiler = Environment.GetEnvironmentVariable("STEREOFORM_COMPILER");
                 if (string.IsNullOrEmpty(compiler))
-                    compiler = Path.GetFullPath(Path.Combine("StereoformTools", Application.platform == RuntimePlatform.WindowsEditor ? "win-x64" : System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "osx-arm64" : "osx-x64", "Stereoform.Compiler" + (Application.platform == RuntimePlatform.WindowsEditor ? ".exe" : "")));
+                    compiler = Path.GetFullPath(Path.Combine("StereoformTools", Vellocet.Sdk.Editor.Distribution.SdkPublisher.HostRuntime, "Stereoform.Compiler" + (Application.platform == RuntimePlatform.WindowsEditor ? ".exe" : "")));
                 if (!File.Exists(compiler)) throw new FileNotFoundException("The matching Stereoform compiler artifact is missing. Install the SDK build dependencies.", compiler);
                 var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/com.vellocet.sdk.aneurism-iv/package.json");
-                string template = Path.Combine(package.resolvedPath, "Editor/Audio/mixer.stereoform");
+                string template = Path.Combine(package.resolvedPath, "Editor/Audio/mixer.sfproject");
                 var start = new ProcessStartInfo(compiler) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
                 start.ArgumentList.Add("compile-addon"); start.ArgumentList.Add(request); start.ArgumentList.Add(template); start.ArgumentList.Add(Path.Combine(output, "bank"));
                 using var process = Process.Start(start) ?? throw new IOException("Could not start the Stereoform compiler.");

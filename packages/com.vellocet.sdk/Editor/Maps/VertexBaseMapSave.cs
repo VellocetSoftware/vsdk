@@ -48,7 +48,12 @@ namespace Vellocet.Sdk.Editor.Maps
                 Directory.CreateDirectory(folder);
                 WriteIfChanged(folder + "/" + OwnerFile, JsonUtility.ToJson(new Owner { mapId = job.MapId.ToString("D") }, true) + "\n");
                 // Sources stay beside the definition; everything else is a build input of this save only.
-                WriteIfChanged(folder + "/" + id + ".vertex", File.ReadAllBytes(context.PathFor("VertexJob/Map.vertex")));
+                var mapInput = context.PathFor("VertexJob/map.vxmap");
+                if (!File.Exists(mapInput)) mapInput = context.PathFor("VertexJob/Map.vertex");
+                var mapOutput = folder + "/" + id + VertexFileNames.Map;
+                var legacyOutput = folder + "/" + id + VertexFileNames.LegacyMap;
+                if (!File.Exists(mapOutput) && File.Exists(legacyOutput)) mapOutput = legacyOutput;
+                WriteIfChanged(mapOutput, File.ReadAllBytes(mapInput), keepExistingMeta: true);
                 foreach (var file in context.Inputs.Files.Where(file => file.Path.StartsWith(Input, StringComparison.Ordinal)))
                 {
                     context.CheckCanceled();

@@ -30,8 +30,8 @@ namespace Vellocet.Sdk.Tests.Editor
                 File.WriteAllBytes(path, authored.Serialize());
                 var error = Assert.Throws<InvalidDataException>(() => VertexMapCompiler.ValidateAuthoring(job, PathFor));
                 Assert.That(error.Message, Does.Contain("func_door").And.Contain("speed").And.Contain("default"));
-                Assert.That(error.Message, Does.Contain("installed.vertexentities"));
-                Assert.DoesNotThrow(() => EntityCatalog.Deserialize(File.ReadAllBytes(PathFor("VertexJob/installed.vertexentities"))));
+                Assert.That(error.Message, Does.Contain("installed.entities.json"));
+                Assert.DoesNotThrow(() => EntityCatalog.Deserialize(File.ReadAllBytes(PathFor("VertexJob/installed.entities.json"))));
             }
             finally { Directory.Delete(root, true); }
             string PathFor(string path) => Path.Combine(root, path);

@@ -15,6 +15,7 @@ namespace Vellocet.Sdk.Editor.Audio
         static VertexAudioContent()
         {
             VertexContentImporter.Register(AddonMedia.SharedAudioType, Import);
+            VertexContentImporter.Register(AddonMedia.LegacyGrimwarAudioType, Import);
             VertexContentImporter.Register("stereoform.event", Import);
 #if VELLOCET_STEREOFORM
             VertexAudioEvents.Describe = source => source is Vellocet.Stereoform.AudioEventReference audio && !string.IsNullOrEmpty(audio.Id)

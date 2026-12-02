@@ -20,6 +20,16 @@ namespace Vellocet.Sdk.Editor.Distribution
     /// <summary>One self-contained SDK compiler and authoring catalog. Never distributes the game project.</summary>
     public abstract class SdkPublisher
     {
+        private static readonly string[] SupportedRuntimes = { "win-x64", "osx-arm64" };
+
+        internal static string HostRuntime => Application.platform switch
+        {
+            RuntimePlatform.WindowsEditor => "win-x64",
+            RuntimePlatform.OSXEditor when System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture ==
+                System.Runtime.InteropServices.Architecture.Arm64 => "osx-arm64",
+            _ => throw new PlatformNotSupportedException("SDK tools require Windows x64 or an Apple silicon Mac.")
+        };
+
         protected abstract string GamePackage { get; }
         protected abstract VertexAssetCatalogProfile EnsureAssetProfile();
         protected abstract GameProfile ExportGameProfile(VertexAssetCatalogProfile profile, string destination);
@@ -32,7 +42,7 @@ namespace Vellocet.Sdk.Editor.Distribution
         public string PrepareDeveloper(Action<string> progress = null)
         {
             var output = DistributionRoot + "/DeveloperSDK";
-            var manifest = SdkArtifactPathUtility.ToAbsolutePath(output + "/" + SdkGame.Current.DisplayName.Replace(' ', '_') + ".vertexsdk");
+            var manifest = SdkArtifactPathUtility.ToAbsolutePath(output + "/" + SdkGame.Current.DisplayName.Replace(' ', '_') + VertexFileNames.Sdk);
             var stamp = Path.Combine(Path.GetDirectoryName(manifest), "developer-source.json");
             progress?.Invoke("Checking the add-on compiler inputs…");
             var fingerprint = DeveloperFingerprint();
@@ -135,8 +145,7 @@ namespace Vellocet.Sdk.Editor.Distribution
                     if (toolsRoot == null)
                     {
                         // Local preparation uses the same installed host compiler as game map compilation.
-                        var runtime = Application.platform == RuntimePlatform.WindowsEditor ? "win-x64" :
-                            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "osx-arm64" : "osx-x64";
+                        var runtime = HostRuntime;
                         var host = Path.GetFullPath(Path.Combine("StereoformTools", runtime));
                         if (!File.Exists(Path.Combine(host, "Stereoform.Compiler" + (Application.platform == RuntimePlatform.WindowsEditor ? ".exe" : ""))))
                             throw new FileNotFoundException("Install the matching Stereoform host compiler before preparing the developer SDK: " + host);
@@ -148,7 +157,8 @@ namespace Vellocet.Sdk.Editor.Distribution
                         var audioBuild = JObject.Parse(File.ReadAllText(Path.Combine(audioInputs, "runtime-build.json")));
                         if ((int)audioBuild["abi"] != 2) throw new InvalidDataException("Incompatible Stereoform SDK artifact.");
                         toolchain["stereoform"] = audioBuild["revision"];
-                        CopyTree(Path.Combine(audioInputs, "Compiler"), compiler + "/StereoformTools");
+                        foreach (var runtime in SupportedRuntimes)
+                            CopyTree(Path.Combine(audioInputs, "Compiler", runtime), compiler + "/StereoformTools/" + runtime);
                     }
                     File.Copy("ProjectSettings/AudioManager.asset", compiler + "/ProjectSettings/AudioManager.asset");
                 }
@@ -157,10 +167,11 @@ namespace Vellocet.Sdk.Editor.Distribution
 
                 Directory.CreateDirectory(compiler + "/Assets/CustomContent");
                 File.WriteAllText(compiler + "/Assets/CustomContent/.keep", "");
-                var gamePath = sdkRoot + "/Authoring/" + name + ".vertexgame";
+                var gamePath = sdkRoot + "/Authoring/game.json";
                 Directory.CreateDirectory(Path.GetDirectoryName(gamePath));
                 progress?.Invoke("Publishing compiler authoring catalogs…");
                 var game = ExportGameProfile(profile, gamePath);
+                game.Build.JsonBuildMetadata = true;
                 if (toolsRoot != null) game.Build.EditorSaveLabel = null;
                 PrepareCompiler(compiler, game);
                 WriteAssetProfile(profile, compiler);
@@ -172,8 +183,11 @@ namespace Vellocet.Sdk.Editor.Distribution
                 // Developer preparation needs the compiler, not copies of every desktop distribution.
                 if (toolsRoot != null)
                 {
-                    CopyTree(Path.Combine(toolsRoot, "Editor"), stage + "/Apps/Vertex");
-                    CopyTree(Path.Combine(toolsRoot, "Launcher"), stage + "/Launcher");
+                    foreach (var runtime in SupportedRuntimes)
+                    {
+                        CopyTree(Path.Combine(toolsRoot, "Editor", runtime), stage + "/Apps/Vertex/" + runtime);
+                        CopyTree(Path.Combine(toolsRoot, "Launcher", runtime), stage + "/Launcher/" + runtime);
+                    }
                 }
                 File.WriteAllText(stage + "/toolchain.json", toolchain.ToString());
 
@@ -183,9 +197,9 @@ namespace Vellocet.Sdk.Editor.Distribution
                         Bytes = new FileInfo(path).Length, Sha256 = Hash(path) }).OrderBy(file => file.Path, StringComparer.Ordinal).ToArray() };
                 inventory.Validate();
                 File.WriteAllBytes(sdkRoot + "/Compiler.inputs.json", BuildProtocol.Serialize(inventory));
-                File.WriteAllBytes(sdkRoot + "/" + name + ".vertexsdk", new SdkInstallation
+                File.WriteAllBytes(sdkRoot + "/" + name + VertexFileNames.Sdk, new SdkInstallation
                 {
-                    Game = new ProfileReference { Id = game.Id, Version = game.Version, Path = "Authoring/" + name + ".vertexgame" },
+                    Game = new ProfileReference { Id = game.Id, Version = game.Version, Path = "Authoring/game.json" },
                     CompilerProject = "Compiler", CompilerInputs = "Compiler.inputs.json",
                     ResourceTools = ResourceTools
                 }.Serialize());
@@ -211,16 +225,16 @@ namespace Vellocet.Sdk.Editor.Distribution
 
         internal static void ValidateTools(string toolsRoot)
         {
-            foreach (var runtime in new[] { "win-x64", "osx-arm64", "osx-x64" })
+            foreach (var runtime in SupportedRuntimes)
             foreach (var tool in new[]
                      {
                          "Editor/" + runtime + (runtime == "win-x64" ? "/Vertex.exe" : "/Vertex.app/Contents/MacOS/Vertex"),
-                         "Launcher/" + runtime + (runtime == "win-x64" ? "/VSDK.exe" : "/VSDK.app/Contents/MacOS/VSDK")
+                         "Launcher/" + runtime + (runtime == "win-x64" ? "/Vellocet Central.exe" : "/Vellocet Central.app/Contents/MacOS/Vellocet Central")
                      })
             {
                 var path = Path.Combine(toolsRoot, tool);
                 if (!File.Exists(path) || new FileInfo(path).Length == 0)
-                    throw new FileNotFoundException("Incomplete VSDK toolkit: " + path + ". Pass the complete toolkit with -sdkToolsRoot.", path);
+                    throw new FileNotFoundException("Incomplete Vellocet Central toolkit: " + path + ". Pass the complete toolkit with -sdkToolsRoot.", path);
             }
         }
 
