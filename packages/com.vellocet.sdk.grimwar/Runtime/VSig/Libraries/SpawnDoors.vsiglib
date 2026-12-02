@@ -5,7 +5,7 @@ module spawn_door_set:
     ref audio: env_ambient match Audio
     const open_audio_event = "Play_amb_slidedoors_open"
     const close_audio_event = "Play_amb_slidedoors_close"
-    const close_grace = 0.5s
+    const close_grace = 0.06s
     state occupied_triggers: int = 0
 
     server on trigger.start_touch_all:
