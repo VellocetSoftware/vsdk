@@ -93,6 +93,7 @@ namespace Vellocet.Sdk.Editor.Maps
                 Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
                 File.WriteAllText(scenePath + ".meta", "fileFormatVersion: 2\nguid: " + sceneGuid + "\n");
                 options.BaseMapSmallestHole = map.smallestHole;
+                options.SmallestOccluder = map.smallestOccluder;
                 options.SyncBakedArtifactsToAuthoring = false; // Bakes belong to the compiled scene only.
                 if (options.RequireNonDevelopmentBuild) EditorUserBuildSettings.development = false;
                 var result = MapCompiler.Compile(AssetDatabase.LoadAssetAtPath<SceneAsset>(sourceScenePath), map.id, map.id,

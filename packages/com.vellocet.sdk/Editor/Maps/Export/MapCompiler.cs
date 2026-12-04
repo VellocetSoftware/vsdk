@@ -563,6 +563,7 @@ namespace Vellocet.Sdk.Editor.Maps
         {
             public Vertex.Contracts.GameBakePolicy BakePolicy { get; set; }
             internal float BaseMapSmallestHole { get; set; }
+            internal float SmallestOccluder { get; set; }
             public MapLightmapQuality LightmapQuality { get; set; } = MapLightmapQuality.Medium;
             public bool RequireNonDevelopmentBuild { get; set; }
             public bool SkipLightingBake { get; set; }
