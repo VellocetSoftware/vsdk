@@ -36,6 +36,8 @@ namespace Vellocet.Sdk.Maps
         public string author;
         public string version;
         public MapMusicSet musicSet;
+        [Min(0), Tooltip("Minimum occluder size in metres for this base map. Zero uses the game bake policy.")]
+        public float smallestOccluder;
 
         [HideInInspector] public AddonMountData addon;
         public AssetReference thumbnailReference;

@@ -161,6 +161,8 @@ namespace Vellocet.Sdk.Editor.Maps
                     var sceneContext = MapSceneUtility.EnsureSceneContract(ctx.Scene, true, out var summary);
                     MapPlayableBoundsBaker.Bake(ctx.Scene);
                     if (ctx.Options?.BakePolicy != null) VertexBakePolicy.Apply(ctx.Scene, ctx.Options.BakePolicy);
+                    if (ctx.Options?.SmallestOccluder > 0)
+                        StaticOcclusionCulling.smallestOccluder = ctx.Options.SmallestOccluder;
                     if (!sceneContext.IsSceneContractSatisfied)
                         return MapCompilePassResult.Fail(
                             $"Map scene contract is incomplete after auto-setup: {MapSceneUtility.DescribeContract(sceneContext)}.");
