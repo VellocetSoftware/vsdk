@@ -30,6 +30,19 @@ namespace Vellocet.Sdk.Tests
             Directory.CreateDirectory(_root);
         }
 
+        [TestCase("ui/Panel image (1).PNG", true)]
+        [TestCase("backgrounds/Menu (2).jpeg", true)]
+        [TestCase("ui/COM1 .png", false)]
+        [TestCase("ui/../Panel image.png", false)]
+        [TestCase("ui/My folder/panel.png", false)]
+        [TestCase("ui/Other file.json", false)]
+        public void ImageFilenamesRoundTripThroughPackageValidationAndResolution(string path, bool allowed)
+        {
+            Assert.That(AddonFilePolicy.TryNormalizePackageFilePath(path, out var normalized), Is.EqualTo(allowed));
+            Assert.That(AddonHelper.TryResolvePath(_root, path, out _, out _), Is.EqualTo(allowed));
+            if (allowed) Assert.That(normalized, Is.EqualTo(path));
+        }
+
         [Test]
         public void ManifestWriter_OmitsNullPayloadsAndTerminatesTheFile()
         {
