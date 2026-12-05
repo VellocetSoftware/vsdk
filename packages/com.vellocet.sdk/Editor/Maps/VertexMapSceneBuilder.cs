@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Vellocet.Sdk.Editor.VSig;
@@ -33,7 +34,14 @@ namespace Vellocet.Sdk.Editor.Maps
             }
             var source = AssetDatabase.LoadAssetAtPath<TextAsset>(scriptAssetPath);
             if (!prefab || !prefab.TryGetComponent<VertexObjectIdentity>(out var identity) || identity.MapId == Guid.Empty)
-                throw new InvalidDataException("Import a valid .vertexmesh map before creating its SDK scene.");
+            {
+                var log = AssetImporter.GetImportLog(mapAssetPath);
+                var errors = log ? log.logEntries.Where(entry => (entry.flags & ImportLogFlags.Error) != 0)
+                    .Select(entry => entry.message).Where(message => !string.IsNullOrWhiteSpace(message)).Distinct().ToArray() : Array.Empty<string>();
+                throw new InvalidDataException(errors.Length == 0
+                    ? $"Could not load an imported Vertex map at '{mapAssetPath}'."
+                    : $"Map import failed for '{mapAssetPath}':\n" + string.Join("\n", errors));
+            }
             var previous = EditorSceneManager.GetActiveScene();
             var emptyStartup = EditorSceneManager.sceneCount == 1 && previous.IsValid() &&
                 string.IsNullOrEmpty(previous.path) && !previous.isDirty && previous.rootCount == 0;

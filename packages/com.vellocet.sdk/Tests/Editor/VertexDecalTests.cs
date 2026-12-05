@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using Vellocet.Sdk.Entities;
 using Vellocet.Sdk.Editor.Entities;
+using Vellocet.Sdk.Editor.Distribution;
 using Vertex.Contracts;
 using Vertex.Unity.Editor;
 
@@ -24,6 +25,29 @@ namespace Vellocet.Sdk.Editor.Tests
             Assert.That(field.AssetRole, Is.EqualTo("decal"));
             Assert.That(field.AcceptsAsset(new CatalogAsset { Kind = "material", Role = "decal" }), Is.True);
             Assert.That(field.AcceptsAsset(new CatalogAsset { Kind = "material" }), Is.False);
+        }
+
+        [Test]
+        public void PackagingRejectsAnUnshippedProjectorShaderBeforeGeneratingASurfaceProxy()
+        {
+            var folder = "Assets/DecalProxyCheck_" + Guid.NewGuid().ToString("N");
+            AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+            try
+            {
+                var shaderPath = folder + "/Projector.shadergraph";
+                Assert.That(AssetDatabase.CopyAsset("Packages/com.unity.render-pipelines.universal/Shaders/Decal.shadergraph", shaderPath), Is.True);
+                var materialPath = folder + "/metal.mat";
+                AssetDatabase.CreateAsset(new Material(AssetDatabase.LoadAssetAtPath<Shader>(shaderPath)), materialPath);
+                SdkMaterialProxyExporter.BeginSession(null);
+                Assert.That(SdkMaterialProxyExporter.TryBuildProxyMaterial(materialPath, out var payload, out var error), Is.False);
+                Assert.That(payload.HasValue, Is.False);
+                Assert.That(error, Does.Contain(materialPath).And.Contain(shaderPath));
+            }
+            finally
+            {
+                SdkMaterialProxyExporter.EndSession();
+                AssetDatabase.DeleteAsset(folder);
+            }
         }
 
         [Test]

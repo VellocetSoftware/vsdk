@@ -800,6 +800,14 @@ namespace Vellocet.Sdk.Editor.Distribution
             if (!ShouldProxyMaterial(sourceMaterial, _sessionConfig, out var sourceShaderName))
                 return true;
 
+            // A surface proxy has no projector passes. It would publish a selectable decal that fails map import.
+            if (Vertex.Unity.Editor.VertexAssetCatalogExporter.IsDecalMaterial(sourceMaterial))
+            {
+                error = $"Decal material '{relativePath}' needs shader '{AssetDatabase.GetAssetPath(sourceMaterial.shader)}' in the compiler. " +
+                        "Include the shader in an SDK content root or use a projector shader supplied by the compiler.";
+                return false;
+            }
+
             if (!_sessionFallbackShader)
             {
                 error =

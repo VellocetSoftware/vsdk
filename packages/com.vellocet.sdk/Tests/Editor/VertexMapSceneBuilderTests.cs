@@ -59,6 +59,24 @@ namespace Vellocet.Sdk.Tests.Editor
         }
 
         [Test]
+        public void FailedImportReportsTheDoorAndItsUnsupportedAncestor()
+        {
+            var owner = new MapContainer { Id = Guid.NewGuid(), Name = "Floor door", Entity = new MapEntity { SdkId = "com.vellocet.sdk", TypeId = "func_door" } };
+            var folder = new MapContainer { Id = Guid.NewGuid(), Name = "Group", ParentId = owner.Id };
+            var child = new MapContainer { Id = Guid.NewGuid(), Name = "Sliding Door", ParentId = folder.Id, Entity = new MapEntity { SdkId = "com.vellocet.sdk", TypeId = "func_door" } };
+            _map.Containers = new[] { owner, folder, child };
+            var ignore = UnityEngine.TestTools.LogAssert.ignoreFailingMessages;
+            try
+            {
+                UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true;
+                WriteMap();
+                var message = Assert.Throws<InvalidDataException>(() => Create()).Message;
+                Assert.That(message, Does.Contain(child.Id.ToString()).And.Contain(owner.Id.ToString()));
+            }
+            finally { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = ignore; }
+        }
+
+        [Test]
         public void RefreshPreservesPrefabsLightingReferencesAndSceneSettings()
         {
             Create();

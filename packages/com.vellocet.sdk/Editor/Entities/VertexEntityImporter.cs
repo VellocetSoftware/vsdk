@@ -51,7 +51,8 @@ namespace Vellocet.Sdk.Editor.Entities
                         if (containers[parent.Value].Entity is { } owner &&
                             (owner.SdkId != source.Entity.SdkId || owner.TypeId != "logic_script" &&
                                 (!bindings.TryGetValue(owner.TypeId, out var ownerType) || !CanOwnEntity(ownerType, binding))))
-                            throw new InvalidDataException("Nested SDK entities need an explicit ownership binding. Move this entity outside its entity parent.");
+                            throw new InvalidDataException($"Ancestor '{containers[parent.Value].Name}' [{parent.Value}] ({owner.TypeId}) cannot own this entity. " +
+                                "Move it outside that ancestor or into a world-level group.");
                     var go = context.Objects[source.Id];
                     var children = go.transform.Cast<Transform>().ToArray();
                     foreach (var child in children) child.SetParent(context.Root.transform, true);
@@ -237,7 +238,12 @@ namespace Vellocet.Sdk.Editor.Entities
             return Convert.ChangeType(value, type, CultureInfo.InvariantCulture);
         }
 
-        private static InvalidDataException Error(MapContainer source, Exception exception) =>
-            new($"Entity '{source.Name}' [{source.Id}] ({source.Entity.TypeId}): {exception.Message}", exception);
+        private static InvalidDataException Error(MapContainer source, Exception exception)
+        {
+            var message = $"Entity '{source.Name}' [{source.Id}] ({source.Entity.TypeId}): {exception.Message}";
+            // Unity persists the innermost exception message in its asset import log. Keep the object
+            // identity on expected authoring diagnostics; retain the exception chain for implementation failures.
+            return exception is InvalidDataException ? new InvalidDataException(message) : new InvalidDataException(message, exception);
+        }
     }
 }
