@@ -264,6 +264,10 @@ namespace Vellocet.Sdk.Addons
                     try { AddonMedia.Read(addonRoot, manifest, content); }
                     catch (Exception exception) { error = exception.Message; return false; }
                 }
+                else if (string.Equals(content.kind, AddonManifest.ThemeContentKind, StringComparison.OrdinalIgnoreCase))
+                {
+                    ThemeAddonContent.Validate(addonRoot, manifest, content);
+                }
                 else if (!string.Equals(content.kind, AddonManifest.ModContentKind,
                              StringComparison.OrdinalIgnoreCase))
                 {

@@ -43,7 +43,7 @@ namespace Vellocet.Sdk.Editor.Entities
         public static void ExportInteractive()
         {
             if (!CanExport()) return;
-            var path = EditorUtility.SaveFilePanel("Export Vertex entity catalog", "", "vellocet.vertexentities", "json");
+            var path = EditorUtility.SaveFilePanel("Export Vertex entity catalog", "", "vellocet.entities", "json");
             if (!string.IsNullOrEmpty(path)) Export(path);
         }
 
