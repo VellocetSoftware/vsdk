@@ -55,7 +55,7 @@ namespace Vellocet.Sdk.Addons
 
         public static bool TryNormalizeSafeDirectoryPath(string relativePath, out string normalizedRelativePath)
         {
-            return TryNormalizeCanonicalRelativePath(relativePath, out normalizedRelativePath);
+            return TryNormalizeCanonicalRelativePath(relativePath, out normalizedRelativePath, directory: true);
         }
 
         public static bool TryNormalizeSafeRelativePath(string relativePath, out string normalizedRelativePath)
@@ -64,7 +64,7 @@ namespace Vellocet.Sdk.Addons
         }
 
         private static bool TryNormalizeCanonicalRelativePath(string relativePath,
-            out string normalizedRelativePath)
+            out string normalizedRelativePath, bool directory = false)
         {
             normalizedRelativePath = null;
             if (string.IsNullOrEmpty(relativePath) || relativePath.Length > MaximumPathLength ||
@@ -75,16 +75,19 @@ namespace Vellocet.Sdk.Addons
             if (segments.Length == 0 || segments.Length > MaximumPathSegments)
                 return false;
 
-            foreach (var segment in segments)
+            for (var index = 0; index < segments.Length; index++)
             {
+                var segment = segments[index];
                 if (string.IsNullOrEmpty(segment) || segment is "." or ".." || segment[^1] == '.' ||
                     IsWindowsDeviceName(segment))
                     return false;
 
+                var imageFile = !directory && index == segments.Length - 1 && ThemeAddonContent.IsImage(segment);
                 foreach (var character in segment)
                 {
                     var isAsciiLetter = character is >= 'a' and <= 'z' or >= 'A' and <= 'Z';
                     var isDigit = character is >= '0' and <= '9';
+                    if (imageFile && character is ' ' or '(' or ')') continue;
                     if (!isAsciiLetter && !isDigit && character is not '_' and not '-' and not '.')
                         return false;
                 }
@@ -98,6 +101,7 @@ namespace Vellocet.Sdk.Addons
         {
             var dotIndex = segment.IndexOf('.');
             var stem = dotIndex >= 0 ? segment.Substring(0, dotIndex) : segment;
+            stem = stem.TrimEnd(' ');
             if (stem.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
                 stem.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
                 stem.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||

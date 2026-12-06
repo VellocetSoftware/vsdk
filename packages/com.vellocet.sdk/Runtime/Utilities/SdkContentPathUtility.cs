@@ -197,6 +197,8 @@ namespace Vellocet.Sdk.Utilities
         {
             var fileName = Path.GetFileName(absolutePath);
             return string.Equals(fileName, ".DS_Store", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(fileName, "Thumbs.db", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(fileName, "desktop.ini", StringComparison.OrdinalIgnoreCase) ||
                    string.Equals(Path.GetExtension(fileName), ".meta", StringComparison.OrdinalIgnoreCase);
         }
 

@@ -14,7 +14,9 @@ namespace Vellocet.Sdk.Addons
         public const long MaximumDefinitionBytes = 64 * 1024;
 
         public static bool IsImage(string path) =>
-            Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg";
+            path != null && (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                             path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                             path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase));
 
         internal static void Validate(string root, AddonManifest manifest, AddonManifest.ContentEntry entry)
         {
