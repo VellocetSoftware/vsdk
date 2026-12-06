@@ -68,6 +68,8 @@ namespace Vellocet.Sdk.Editor.Tests
             var map = ScriptableObject.CreateInstance<MapDefinition>();
             map.id = ModeCatalog.All[0].MapIdPrefix + "_compile_test";
             map.displayName = "Native compile test";
+            if (existingLayout) map.smallestHole = 0.1f;
+            var expectedHole = existingLayout ? map.smallestHole : StaticOcclusionCulling.smallestHole;
             map.authoringScenePath = source;
             AssetDatabase.CreateAsset(map, _folder + "/MapDefinition.asset");
             var scenePath = existingLayout ? _folder + "/existing.unity" : null;
@@ -113,6 +115,9 @@ namespace Vellocet.Sdk.Editor.Tests
             {
                 SkipLightingBake = true,
                 SkipSpatialOctreeBake = true,
+                BakePolicy = existingLayout ? VertexBakePolicy.Create() : null,
+                BeforeSaveScene = _ => Assert.That(StaticOcclusionCulling.smallestHole,
+                    Is.EqualTo(expectedHole).Within(0.0001f)),
                 Log = TestContext.WriteLine
             };
 
