@@ -83,11 +83,19 @@
     },
     {
       "min": 0,
-      "max": 1,
+      "max": 2,
       "default": 1,
       "scope": "Instance",
       "id": "voice-volume",
       "name": "Received voice level"
+    },
+    {
+      "min": 0,
+      "max": 1,
+      "default": 1,
+      "scope": "Global",
+      "id": "radio-station-volume",
+      "name": "Radio station volume"
     }
   ],
   "switches": [
@@ -197,31 +205,6 @@
         {
           "switchId": "",
           "switchValue": "",
-          "kind": "LowPass",
-          "bypass": true,
-          "gainDb": 0,
-          "pan": 0,
-          "frequency": 10000,
-          "q": 0.707,
-          "thresholdDb": -12,
-          "ratio": 4,
-          "attackMs": 10,
-          "releaseMs": 100,
-          "delayMs": 250,
-          "feedback": 0.3,
-          "mix": 1,
-          "decay": 1.5,
-          "pitch": 0,
-          "drive": 1,
-          "bitDepth": 12,
-          "rateHz": 0.5,
-          "depth": 0.5,
-          "id": "damage-low-pass",
-          "name": "Damage low pass"
-        },
-        {
-          "switchId": "",
-          "switchValue": "",
           "kind": "Limiter",
           "bypass": false,
           "gainDb": 0,
@@ -241,6 +224,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "master-limit",
           "name": "master-limit"
         }
@@ -255,7 +247,7 @@
       "duckingAttackMs": 40,
       "duckingReleaseMs": 700,
       "inputEffects": [],
-      "parentId": "master",
+      "parentId": "world",
       "gainDb": 0,
       "mute": false,
       "solo": false,
@@ -283,6 +275,15 @@
           "bitDepth": 16,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "game-retro-pcm",
           "name": "Retro PCM"
         }
@@ -319,6 +320,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-pitch",
           "name": "Rogue pitch"
         },
@@ -344,6 +354,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-high",
           "name": "Rogue high pass"
         },
@@ -369,6 +388,15 @@
           "bitDepth": 12,
           "rateHz": 6.5,
           "depth": 0.35,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-phaser",
           "name": "Rogue phaser"
         },
@@ -394,6 +422,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-drive",
           "name": "Rogue distortion"
         },
@@ -419,6 +456,15 @@
           "bitDepth": 6,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-crusher",
           "name": "Rogue bit crusher"
         },
@@ -444,12 +490,25 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "rogue-low",
           "name": "Rogue low pass"
         },
         {
           "switchId": "voice-style",
           "switchValue": "",
+          "switchValues": [
+            "low",
+            "cortex-2"
+          ],
           "kind": "PitchShift",
           "bypass": false,
           "gainDb": 0,
@@ -469,12 +528,17 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "low-pitch",
-          "name": "Low / Cortex-2 pitch",
-          "switchValues": [
-            "low",
-            "cortex-2"
-          ]
+          "name": "Low / Cortex-2 pitch"
         },
         {
           "switchId": "voice-style",
@@ -498,6 +562,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "banker-rasp",
           "name": "Banker distortion"
         },
@@ -523,6 +596,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "banker-pitch",
           "name": "Banker pitch"
         },
@@ -548,6 +630,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "coffin-pitch",
           "name": "Vomit coffin pitch"
         },
@@ -573,6 +664,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "coffin-drive",
           "name": "Vomit coffin distortion"
         },
@@ -598,6 +698,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "masked-deep-low",
           "name": "Masked deep low pass"
         },
@@ -623,6 +732,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "masked-deep-pitch",
           "name": "Masked deep pitch"
         },
@@ -648,12 +766,25 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-1-pitch",
           "name": "Cortex-1 pitch"
         },
         {
           "switchId": "voice-style",
           "switchValue": "",
+          "switchValues": [
+            "cortex-1",
+            "cortex-2"
+          ],
           "kind": "HighPass",
           "bypass": false,
           "gainDb": 0,
@@ -673,16 +804,25 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-high",
-          "name": "Cortex high pass",
-          "switchValues": [
-            "cortex-1",
-            "cortex-2"
-          ]
+          "name": "Cortex high pass"
         },
         {
           "switchId": "voice-style",
           "switchValue": "",
+          "switchValues": [
+            "cortex-1",
+            "cortex-2"
+          ],
           "kind": "Compressor",
           "bypass": false,
           "gainDb": 0,
@@ -702,12 +842,17 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-compression",
-          "name": "Cortex compressor",
-          "switchValues": [
-            "cortex-1",
-            "cortex-2"
-          ]
+          "name": "Cortex compressor"
         },
         {
           "switchId": "voice-style",
@@ -731,6 +876,15 @@
           "bitDepth": 12,
           "rateHz": 9,
           "depth": 0.22,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-1-phaser",
           "name": "Cortex-1 phaser"
         },
@@ -756,12 +910,25 @@
           "bitDepth": 12,
           "rateHz": 7.5,
           "depth": 0.22,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-2-phaser",
           "name": "Cortex-2 phaser"
         },
         {
           "switchId": "voice-style",
           "switchValue": "",
+          "switchValues": [
+            "cortex-1",
+            "cortex-2"
+          ],
           "kind": "Distortion",
           "bypass": false,
           "gainDb": 0,
@@ -781,16 +948,25 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-drive",
-          "name": "Cortex distortion",
-          "switchValues": [
-            "cortex-1",
-            "cortex-2"
-          ]
+          "name": "Cortex distortion"
         },
         {
           "switchId": "voice-style",
           "switchValue": "",
+          "switchValues": [
+            "cortex-1",
+            "cortex-2"
+          ],
           "kind": "LowPass",
           "bypass": false,
           "gainDb": 0,
@@ -810,12 +986,17 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "cortex-low",
-          "name": "Cortex low pass",
-          "switchValues": [
-            "cortex-1",
-            "cortex-2"
-          ]
+          "name": "Cortex low pass"
         },
         {
           "switchId": "voice-style",
@@ -839,6 +1020,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "mask-low",
           "name": "Masked low pass"
         },
@@ -864,6 +1054,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "liquidator-pitch",
           "name": "Liquidator pitch"
         },
@@ -889,6 +1088,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "liquidator-drive",
           "name": "Liquidator distortion"
         },
@@ -914,6 +1122,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "liquidator-low",
           "name": "Liquidator low pass"
         },
@@ -939,6 +1156,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "radio-high",
           "name": "Radio high pass"
         },
@@ -964,6 +1190,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "radio-low-pass",
           "name": "Radio low pass"
         },
@@ -989,6 +1224,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "radio-drive",
           "name": "Radio distortion"
         }
@@ -1021,6 +1265,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "voice-level",
           "name": "voice-level"
         }
@@ -1051,7 +1304,7 @@
       "duckingAttackMs": 40,
       "duckingReleaseMs": 700,
       "inputEffects": [],
-      "parentId": "master",
+      "parentId": "world",
       "gainDb": 0,
       "mute": false,
       "solo": false,
@@ -1079,6 +1332,15 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "environment-reverb",
           "name": "environment-reverb"
         },
@@ -1104,8 +1366,17 @@
           "bitDepth": 12,
           "rateHz": 0.5,
           "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
           "id": "environment-low",
-          "name": "Room reflection bandwidth · 4.2 kHz"
+          "name": "Room reflection bandwidth \u00B7 4.2 kHz"
         }
       ],
       "id": "environment",
@@ -1158,6 +1429,226 @@
       "effects": [],
       "id": "soundtrack",
       "name": "Background soundtrack"
+    },
+    {
+      "duckingBusId": "",
+      "duckingDb": 0,
+      "duckingThresholdDb": -45,
+      "duckingAttackMs": 40,
+      "duckingReleaseMs": 700,
+      "inputEffects": [],
+      "parentId": "master",
+      "gainDb": 0,
+      "mute": false,
+      "solo": false,
+      "sends": [],
+      "effects": [
+        {
+          "switchId": "",
+          "switchValue": "",
+          "kind": "LowPass",
+          "bypass": true,
+          "gainDb": 0,
+          "pan": 0,
+          "frequency": 10000,
+          "q": 0.6312499999999999,
+          "thresholdDb": -12,
+          "ratio": 4,
+          "attackMs": 10,
+          "releaseMs": 100,
+          "delayMs": 250,
+          "feedback": 0.3,
+          "mix": 1,
+          "decay": 1.5,
+          "pitch": 0,
+          "drive": 1,
+          "bitDepth": 12,
+          "rateHz": 0.5,
+          "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
+          "id": "damage-low-pass",
+          "name": "Damage low pass"
+        },
+        {
+          "switchId": "",
+          "switchValue": "",
+          "kind": "Delay",
+          "bypass": false,
+          "gainDb": 0,
+          "pan": 0,
+          "frequency": 1000,
+          "q": 0.707,
+          "thresholdDb": -12,
+          "ratio": 4,
+          "attackMs": 10,
+          "releaseMs": 100,
+          "delayMs": 260,
+          "feedback": 0.48,
+          "mix": 0,
+          "decay": 1,
+          "pitch": 0,
+          "drive": 1,
+          "bitDepth": 12,
+          "rateHz": 0.5,
+          "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
+          "id": "low-health-delay",
+          "name": "Low health delay"
+        },
+        {
+          "switchId": "",
+          "switchValue": "",
+          "kind": "Reverb",
+          "bypass": false,
+          "gainDb": 0,
+          "pan": 0,
+          "frequency": 1000,
+          "q": 0.707,
+          "thresholdDb": -12,
+          "ratio": 4,
+          "attackMs": 10,
+          "releaseMs": 100,
+          "delayMs": 250,
+          "feedback": 0.3,
+          "mix": 0,
+          "decay": 2.6,
+          "pitch": 0,
+          "drive": 1,
+          "bitDepth": 12,
+          "rateHz": 0.5,
+          "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
+          "id": "low-health-reverb",
+          "name": "Low health reverb"
+        },
+        {
+          "switchId": "",
+          "switchValue": "",
+          "kind": "Phaser",
+          "bypass": false,
+          "gainDb": 0,
+          "pan": 0,
+          "frequency": 750,
+          "q": 0.707,
+          "thresholdDb": -12,
+          "ratio": 4,
+          "attackMs": 10,
+          "releaseMs": 100,
+          "delayMs": 250,
+          "feedback": 0.35,
+          "mix": 0,
+          "decay": 1.5,
+          "pitch": 0,
+          "drive": 1,
+          "bitDepth": 12,
+          "rateHz": 0.45,
+          "depth": 0.65,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
+          "id": "low-sanity-phaser",
+          "name": "Low sanity phaser"
+        }
+      ],
+      "id": "world",
+      "name": "World"
+    },
+    {
+      "duckingBusId": "",
+      "duckingDb": 0,
+      "duckingThresholdDb": -45,
+      "duckingAttackMs": 40,
+      "duckingReleaseMs": 700,
+      "inputEffects": [],
+      "parentId": "master",
+      "gainDb": -1.9382,
+      "mute": false,
+      "solo": false,
+      "sends": [],
+      "effects": [
+        {
+          "switchId": "",
+          "switchValue": "",
+          "kind": "RetroPCM",
+          "bypass": false,
+          "gainDb": 0,
+          "pan": 0,
+          "frequency": 11025,
+          "q": 0.707,
+          "thresholdDb": -12,
+          "ratio": 4,
+          "attackMs": 10,
+          "releaseMs": 100,
+          "delayMs": 250,
+          "feedback": 0.3,
+          "mix": 1,
+          "decay": 1.5,
+          "pitch": 0,
+          "drive": 1,
+          "bitDepth": 16,
+          "rateHz": 0.5,
+          "depth": 0.5,
+          "rightDelayMs": 350,
+          "rightFeedback": 0.2,
+          "crossfeed": 0.25,
+          "rightCrossfeed": 0.25,
+          "secondPitch": 7,
+          "secondFrequency": 1000,
+          "secondGainDb": -12,
+          "stretchRatio": 1,
+          "meterParameterId": "",
+          "id": "ui-retro-pcm",
+          "name": "Retro PCM"
+        }
+      ],
+      "id": "ui",
+      "name": "UI"
+    },
+    {
+      "duckingBusId": "",
+      "duckingDb": 0,
+      "duckingThresholdDb": -45,
+      "duckingAttackMs": 40,
+      "duckingReleaseMs": 700,
+      "inputEffects": [],
+      "parentId": "world-media",
+      "gainDb": 0,
+      "mute": false,
+      "solo": false,
+      "sends": [],
+      "effects": [],
+      "id": "telescreen",
+      "name": "Telescreens"
     }
   ],
   "mappings": [
@@ -2607,6 +3098,26 @@
       "viewMaxY": null
     },
     {
+      "parameterId": "explosion-radius",
+      "targetId": "aneurism/profile/ied",
+      "property": "maxDistance",
+      "operation": "Replace",
+      "points": [
+        {
+          "x": 0.125,
+          "y": 0.125
+        },
+        {
+          "x": 32,
+          "y": 32
+        }
+      ],
+      "interpolation": "Linear",
+      "displayUnit": "",
+      "viewMinY": null,
+      "viewMaxY": null
+    },
+    {
       "parameterId": "ambient-extent",
       "targetId": "aneurism/profile/ambient",
       "property": "minDistance",
@@ -2661,6 +3172,26 @@
           "y": 0
         },
         {
+          "x": 2,
+          "y": 2
+        }
+      ],
+      "interpolation": "Linear",
+      "displayUnit": "",
+      "viewMinY": null,
+      "viewMaxY": null
+    },
+    {
+      "parameterId": "radio-station-volume",
+      "targetId": "aneurism/profile/radio",
+      "property": "gain",
+      "operation": "Multiply",
+      "points": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
           "x": 1,
           "y": 1
         }
@@ -2697,7 +3228,7 @@
   ],
   "addonRoutes": {
     "sfx2d": {
-      "busId": "gameplay",
+      "busId": "ui",
       "gainDb": -4,
       "profileId": "aneurism/profile/ui"
     },
@@ -2749,7 +3280,7 @@
       "fadeOutSeconds": 0.15,
       "distanceCurve": [
         {
-          "x": 0.0,
+          "x": 0,
           "y": 1
         },
         {
@@ -2825,7 +3356,7 @@
       "name": "World / Radios and music boxes"
     },
     {
-      "busId": "world-media",
+      "busId": "telescreen",
       "profileId": "",
       "overrides": null,
       "gain": 1,
@@ -3598,7 +4129,103 @@
       "overrides": null,
       "gain": 1,
       "pitchRatio": 1,
-      "gainDb": 6,
+      "gainDb": 0,
+      "pitch": 0,
+      "spatial": true,
+      "minDistance": 1,
+      "maxDistance": 12,
+      "doppler": 0,
+      "priority": 85,
+      "loop": -1,
+      "sleepWhenDistant": false,
+      "obstructionGainDb": -9.118639,
+      "obstructionCutoff": 800,
+      "fadeInSeconds": 0,
+      "fadeOutSeconds": 0,
+      "distanceCurve": [
+        {
+          "x": 0,
+          "y": 1
+        },
+        {
+          "x": 1,
+          "y": 1
+        },
+        {
+          "x": 3.75,
+          "y": 0.42
+        },
+        {
+          "x": 6.5,
+          "y": 0.12
+        },
+        {
+          "x": 9.25,
+          "y": 0.02
+        },
+        {
+          "x": 12,
+          "y": 0
+        }
+      ],
+      "playbackStates": [
+        {
+          "switchId": "playback-mode",
+          "switchValue": "One shot",
+          "propertyMask": 512,
+          "gain": null,
+          "pitchRatio": null,
+          "gainDb": null,
+          "pitch": null,
+          "spatial": null,
+          "minDistance": null,
+          "maxDistance": null,
+          "doppler": null,
+          "priority": null,
+          "loop": 0,
+          "sleepWhenDistant": null,
+          "obstructionGainDb": null,
+          "obstructionCutoff": null,
+          "fadeInSeconds": null,
+          "fadeOutSeconds": null,
+          "busId": null,
+          "distanceCurve": null,
+          "ignoredSwitches": null
+        },
+        {
+          "switchId": "playback-mode",
+          "switchValue": "Loop",
+          "propertyMask": 512,
+          "gain": null,
+          "pitchRatio": null,
+          "gainDb": null,
+          "pitch": null,
+          "spatial": null,
+          "minDistance": null,
+          "maxDistance": null,
+          "doppler": null,
+          "priority": null,
+          "loop": 1,
+          "sleepWhenDistant": null,
+          "obstructionGainDb": null,
+          "obstructionCutoff": null,
+          "fadeInSeconds": null,
+          "fadeOutSeconds": null,
+          "busId": null,
+          "distanceCurve": null,
+          "ignoredSwitches": null
+        }
+      ],
+      "id": "aneurism/profile/breathing",
+      "name": "Gameplay / Breathing"
+    },
+    {
+      "busId": "gameplay",
+      "profileId": "",
+      "overrides": null,
+      "gain": 1,
+      "pitchRatio": 1,
+      "gainDb": -1.4210854715202004E-14,
       "pitch": 0,
       "spatial": true,
       "minDistance": 2,
@@ -3621,16 +4248,36 @@
           "y": 1
         },
         {
+          "x": 13.75,
+          "y": 0.984375
+        },
+        {
           "x": 25.5,
-          "y": 0.42
+          "y": 0.9375
+        },
+        {
+          "x": 37.25,
+          "y": 0.859375
         },
         {
           "x": 49,
-          "y": 0.12
+          "y": 0.75
+        },
+        {
+          "x": 60.75,
+          "y": 0.609375
         },
         {
           "x": 72.5,
-          "y": 0.02
+          "y": 0.4375
+        },
+        {
+          "x": 89.6523031203566,
+          "y": 0.24242424242424243,
+          "out": {
+            "position": 0.666666666666666,
+            "offset": 0.0454545454545453
+          }
         },
         {
           "x": 96,
@@ -4078,11 +4725,11 @@
       "overrides": null,
       "gain": 1,
       "pitchRatio": 1,
-      "gainDb": 0,
+      "gainDb": 6,
       "pitch": 0,
       "spatial": true,
       "minDistance": 1,
-      "maxDistance": 16,
+      "maxDistance": 20,
       "doppler": 0,
       "priority": 90,
       "loop": 1,
@@ -4097,63 +4744,39 @@
           "y": 1
         },
         {
-          "x": 1.0666666666666667,
+          "x": 1,
           "y": 1
         },
         {
-          "x": 2.1333333333333333,
-          "y": 0.897571325302124
+          "x": 4,
+          "y": 1
         },
         {
-          "x": 3.2,
-          "y": 0.71413654088974
+          "x": 8,
+          "y": 0.94
         },
         {
-          "x": 4.266666666666667,
-          "y": 0.5575063228607178
+          "x": 12,
+          "y": 0.8
         },
         {
-          "x": 5.333333333333333,
-          "y": 0.42556995153427124
-        },
-        {
-          "x": 6.4,
-          "y": 0.3162165880203247
-        },
-        {
-          "x": 7.466666666666667,
-          "y": 0.22733545303344727
-        },
-        {
-          "x": 8.533333333333333,
-          "y": 0.15681594610214233
-        },
-        {
-          "x": 9.6,
-          "y": 0.102547287940979
-        },
-        {
-          "x": 10.666666666666666,
-          "y": 0.06241863965988159
-        },
-        {
-          "x": 11.733333333333333,
-          "y": 0.034319281578063965
-        },
-        {
-          "x": 12.8,
-          "y": 0.016138434410095215
-        },
-        {
-          "x": 13.866666666666667,
-          "y": 0.00576549768447876
-        },
-        {
-          "x": 14.933333333333334,
-          "y": 0.0010895729064941406
+          "x": 14,
+          "y": 0.66
         },
         {
           "x": 16,
+          "y": 0.46
+        },
+        {
+          "x": 18,
+          "y": 0.22
+        },
+        {
+          "x": 19,
+          "y": 0.09
+        },
+        {
+          "x": 20,
           "y": 0
         }
       ],
@@ -4209,7 +4832,7 @@
       "name": "Gameplay / IED warning"
     },
     {
-      "busId": "gameplay",
+      "busId": "ui",
       "profileId": "",
       "overrides": null,
       "gain": 1,
@@ -4794,7 +5417,7 @@
       "pitch": 0,
       "spatial": true,
       "minDistance": 1,
-      "maxDistance": 14,
+      "maxDistance": 20,
       "doppler": 0,
       "priority": 100,
       "loop": -1,
@@ -4813,19 +5436,19 @@
           "y": 1
         },
         {
-          "x": 4.25,
-          "y": 0.42
+          "x": 5.5,
+          "y": 0.6
         },
         {
-          "x": 7.5,
-          "y": 0.12
+          "x": 10,
+          "y": 0.3
         },
         {
-          "x": 10.75,
-          "y": 0.02
+          "x": 14.5,
+          "y": 0.1
         },
         {
-          "x": 14,
+          "x": 20,
           "y": 0
         }
       ],
@@ -5473,7 +6096,7 @@
       "fadeOutSeconds": 0.15,
       "distanceCurve": [
         {
-          "x": 0.0,
+          "x": 0,
           "y": 1
         },
         {
@@ -5569,7 +6192,7 @@
       "fadeOutSeconds": 0,
       "distanceCurve": [
         {
-          "x": 0.0,
+          "x": 0,
           "y": 1
         },
         {
