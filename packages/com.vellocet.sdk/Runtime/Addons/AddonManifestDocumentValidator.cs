@@ -17,13 +17,14 @@ namespace Vellocet.Sdk.Addons
             "unityVersion", "requires", "contents", "audioRuntime");
 
         private static readonly ISet<string> ContentProperties = Properties(
-            "kind", "id", "title", "map", "mod", "audio", "media");
+            "kind", "id", "title", "map", "mod", "audio", "media", "theme");
 
         private static readonly ISet<string> MapProperties = Properties(
             "scene", "defaultModeId", "musicSet", "thumbnail", "logo", "compiledReceipt", "platforms");
 
         private static readonly ISet<string> ModProperties = Properties("manifest");
         private static readonly ISet<string> AudioProperties = Properties("catalog", "files");
+        private static readonly ISet<string> ThemeProperties = Properties("files");
         private static readonly ISet<string> PlatformProperties = Properties("name", "role", "catalog", "files");
         private static readonly ISet<string> FileProperties = Properties("path", "size", "sha256");
 
@@ -87,6 +88,8 @@ namespace Vellocet.Sdk.Addons
                     }
 
                     if (!ValidateObject(content, ContentProperties, $"contents[{index}]", out error) ||
+                        !ValidateOptionalObject(content["theme"], ThemeProperties, $"contents[{index}].theme",
+                            out error) ||
                         !ValidateOptionalObject(content["media"], AudioProperties, $"contents[{index}].media",
                             out error) ||
                         !ValidateOptionalObject(content["map"], MapProperties, $"contents[{index}].map", out error) ||
@@ -96,6 +99,7 @@ namespace Vellocet.Sdk.Addons
                         return false;
                     if (!ValidatePlatformArray(content["map"]?["platforms"],
                             $"contents[{index}].map.platforms", out error) ||
+                        !ValidateFileArray(content["theme"]?["files"], $"contents[{index}].theme.files", out error) ||
                         !ValidateFileArray(content["media"]?["files"], $"contents[{index}].media.files", out error) ||
                         !ValidateFileArray(content["audio"]?["files"],
                             $"contents[{index}].audio.files", out error))
@@ -226,6 +230,7 @@ namespace Vellocet.Sdk.Addons
                 case "mod":
                 case "audio":
                 case "media":
+                case "theme":
                     expected = JTokenType.Object;
                     break;
             }

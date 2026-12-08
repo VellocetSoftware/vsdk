@@ -13,6 +13,7 @@ namespace Vellocet.Sdk.Addons
         public const string ModContentKind = "mods";
         public const string AudioContentKind = "audio";
         public const string MediaContentKind = "media";
+        public const string ThemeContentKind = "theme";
         public const string ModManifestFileName = "mod.json";
 
         public int schemaVersion;
@@ -48,6 +49,14 @@ namespace Vellocet.Sdk.Addons
             public ModContent mod;
             public AudioContent audio;
             public MediaContent media;
+            [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+            public ThemeContent theme;
+        }
+
+        [Serializable]
+        public sealed class ThemeContent
+        {
+            public PlatformFile[] files;
         }
 
         [Serializable]

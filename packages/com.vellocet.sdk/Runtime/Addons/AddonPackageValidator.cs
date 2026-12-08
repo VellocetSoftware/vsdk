@@ -118,8 +118,7 @@ namespace Vellocet.Sdk.Addons
                             return false;
                         }
 
-                        // Finder metadata is not addon content. The exporter uses the same policy,
-                        // and tolerating it here keeps a package valid if Finder recreates the file.
+                        // File browsers may recreate metadata after export. Omit it from package content.
                         if (SdkContentPathUtility.ShouldSkipFile(file.FullName))
                             continue;
 
@@ -263,6 +262,10 @@ namespace Vellocet.Sdk.Addons
                 {
                     try { AddonMedia.Read(addonRoot, manifest, content); }
                     catch (Exception exception) { error = exception.Message; return false; }
+                }
+                else if (string.Equals(content.kind, AddonManifest.ThemeContentKind, StringComparison.OrdinalIgnoreCase))
+                {
+                    ThemeAddonContent.Validate(addonRoot, manifest, content);
                 }
                 else if (!string.Equals(content.kind, AddonManifest.ModContentKind,
                              StringComparison.OrdinalIgnoreCase))
