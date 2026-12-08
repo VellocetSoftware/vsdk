@@ -8,6 +8,6 @@
   "dependencies": {
     "com.vellocet.sdk": "4.3.2",
     "com.unity.addressables": "4.1.1",
-    "com.vellocet.stereoform": "0.13.1"
+    "com.vellocet.stereoform": "0.15.6"
   }
 }
