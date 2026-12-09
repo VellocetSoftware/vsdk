@@ -59,6 +59,38 @@ namespace Vellocet.Sdk.Tests.Editor
         }
 
         [Test]
+        public void BakePolicyPreservesBrushAndModelLightmapScales()
+        {
+            var source = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var prefab = PrefabUtility.SaveAsPrefabAsset(source, _folder + "/Backdrop.prefab");
+            Object.DestroyImmediate(source);
+
+            const float brushScale = .125f;
+            const float modelScale = .25f;
+            _map.Objects[0].Rendering = new MapRenderSettings { LightmapScale = brushScale };
+            var model = new MapContainer
+            {
+                Id = Guid.NewGuid(), Name = "Backdrop",
+                Model = new MapModel
+                {
+                    Asset = "asset:checks.models/backdrop",
+                    Rendering = new MapRenderSettings { LightmapScale = modelScale }
+                }
+            };
+            _map.Containers = new[] { model };
+            using var built = Vertex.Unity.Editor.VertexMapBuilder.Build(_map, (_, _) => null, _ => prefab);
+            VertexMapPolicy.Apply(_map, built.Root);
+            VertexBakePolicy.Apply(built.Root.scene, VertexBakePolicy.Create());
+
+            var identities = built.Root.GetComponentsInChildren<VertexObjectIdentity>(true);
+            var brush = identities.Single(item => item.ObjectId == _map.Objects[0].Id).GetComponent<MeshRenderer>();
+            var renderer = identities.Single(item => item.ObjectId == model.Id).GetComponentInChildren<MeshRenderer>(true);
+            Assert.That(brush.scaleInLightmap, Is.EqualTo(brushScale));
+            Assert.That(renderer.scaleInLightmap, Is.EqualTo(modelScale));
+            Assert.That(GameObjectUtility.AreStaticEditorFlagsSet(renderer.gameObject, StaticEditorFlags.ContributeGI), Is.True);
+        }
+
+        [Test]
         public void FailedImportReportsTheDoorAndItsUnsupportedAncestor()
         {
             var owner = new MapContainer { Id = Guid.NewGuid(), Name = "Floor door", Entity = new MapEntity { SdkId = "com.vellocet.sdk", TypeId = "func_door" } };

@@ -27,7 +27,10 @@ namespace Vellocet.Sdk.Editor.Maps
                         throw new InvalidDataException($"Model '{source.Name}' [{source.Id}] contains unsupported gameplay/physics component '{component?.GetType().Name ?? "missing"}'. Use a decorative model or an SDK entity that owns its runtime behavior.");
                 }
                 var movable = model.GetComponentsInChildren<Transform>(true).Any(MapRendererOptimizationUtility.HasRuntimeMotionRisk);
-                if (movable || source.Model.Rendering == null) SetMobility(model.gameObject, movable);
+                // A lightmap scale alone leaves automatic static flags and probe selection in effect.
+                var rendering = source.Model.Rendering;
+                if (movable || rendering == null || rendering == new MapRenderSettings { LightmapScale = rendering.LightmapScale })
+                    SetMobility(model.gameObject, movable);
                 // Scene-only bake metadata must not become unregistered scripted-importer subassets.
                 if (compiling && movable)
                     (model.GetComponent<NavMeshModifier>() ?? model.gameObject.AddComponent<NavMeshModifier>()).ignoreFromBuild = true;

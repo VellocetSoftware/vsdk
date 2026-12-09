@@ -81,8 +81,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 StaticOcclusionCulling.smallestOccluder = float.Parse(values["occlusion.smallestOccluder"], CultureInfo.InvariantCulture);
                 StaticOcclusionCulling.smallestHole = float.Parse(values["occlusion.smallestHole"], CultureInfo.InvariantCulture);
                 StaticOcclusionCulling.backfaceThreshold = float.Parse(values["occlusion.backfaceThreshold"], CultureInfo.InvariantCulture);
-                foreach (var root in scene.GetRootGameObjects())
-                    foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true)) renderer.scaleInLightmap = (float)policy.LightmapScale;
             }
             finally { if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous); }
         }
