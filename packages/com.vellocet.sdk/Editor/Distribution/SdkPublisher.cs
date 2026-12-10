@@ -333,9 +333,11 @@ namespace Vellocet.Sdk.Editor.Distribution
                             renderer = UnityEngine.Object.Instantiate(source);
                             renderer.rendererFeatures.Clear();
                             AssetDatabase.CreateAsset(renderer, temporary + "/Renderer-" + renderers.Count + ".asset");
-                            // Only native URP features affect its variant stripping; game effects stay in the game.
+                            // Game scripts can join the URP assembly through an asmref.
                             foreach (var feature in source.rendererFeatures.Where(feature => feature &&
-                                         feature.GetType().Assembly == typeof(UniversalRendererData).Assembly))
+                                         feature.GetType().Assembly == typeof(UniversalRendererData).Assembly &&
+                                         AssetDatabase.GetAssetPath(MonoScript.FromScriptableObject(feature))?.StartsWith(
+                                             "Packages/com.unity.render-pipelines.universal/", StringComparison.Ordinal) == true))
                             {
                                 var copy = UnityEngine.Object.Instantiate(feature);
                                 AssetDatabase.AddObjectToAsset(copy, renderer);
