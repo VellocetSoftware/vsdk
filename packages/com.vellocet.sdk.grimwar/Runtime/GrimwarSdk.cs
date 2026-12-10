@@ -21,7 +21,7 @@ namespace Vellocet.Sdk.Grimwar
 #endif
 
         public override string MinimumMapSdkVersion => "4.0.0";
-        public override string AudioRuntimeCapability => "wwise";
+        public override string AudioRuntimeCapability => "stereoform-pcm/1";
         public override string Id => "com.vellocet.grimwar";
         public override string DisplayName => "Grimwar";
         public override string DefaultModeId => ModeCatalog.KothId;

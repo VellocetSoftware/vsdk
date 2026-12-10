@@ -65,7 +65,7 @@ namespace Vellocet.Sdk.Editor.Maps
             manifest.contents = manifest.contents.Append(AddonMedia.Entry(content, data)).ToArray();
             var audio = AddonMedia.AudioCatalog(content);
             if (stereoformAudio != null) manifest.contents = manifest.contents.Append(stereoformAudio).ToArray();
-            if (audio.cues.Length > 0 && string.IsNullOrEmpty(SdkGame.Current.AudioRuntimeCapability))
+            if (audio.cues.Length > 0 && SdkGame.Current.AudioRuntimeCapability != Vellocet.Sdk.Audio.AddonAudioBanks.Capability)
             {
                 var bytes = System.Text.Encoding.UTF8.GetBytes(JsonUtility.ToJson(audio, true));
                 File.WriteAllBytes(Path.Combine(root, "audio.json"), bytes);

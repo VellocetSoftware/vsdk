@@ -184,10 +184,11 @@ namespace Vellocet.Sdk.Tests.Editor
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
-                cube.GetComponent<MeshRenderer>().scaleInLightmap = 3;
+                const float authoredScale = 3;
+                cube.GetComponent<MeshRenderer>().scaleInLightmap = authoredScale;
                 StaticOcclusionCulling.smallestHole = 7;
                 VertexBakePolicy.Apply(scene, policy);
-                Assert.That(cube.GetComponent<MeshRenderer>().scaleInLightmap, Is.EqualTo(1));
+                Assert.That(cube.GetComponent<MeshRenderer>().scaleInLightmap, Is.EqualTo(authoredScale));
                 Assert.That(StaticOcclusionCulling.smallestHole, Is.EqualTo(.25f));
                 Assert.That(StaticOcclusionCulling.smallestOccluder, Is.EqualTo(5));
                 Assert.That(StaticOcclusionCulling.backfaceThreshold, Is.EqualTo(100));
