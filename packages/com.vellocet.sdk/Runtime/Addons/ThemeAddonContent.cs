@@ -13,10 +13,7 @@ namespace Vellocet.Sdk.Addons
         public const string BackgroundsDirectory = "backgrounds";
         public const long MaximumDefinitionBytes = 64 * 1024;
 
-        public static bool IsImage(string path) =>
-            path != null && (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
-                             path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
-                             path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase));
+        public static bool IsImage(string path) => AddonFilePolicy.IsImage(path);
 
         internal static void Validate(string root, AddonManifest manifest, AddonManifest.ContentEntry entry)
         {
