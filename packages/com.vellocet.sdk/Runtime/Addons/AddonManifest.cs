@@ -49,7 +49,9 @@ namespace Vellocet.Sdk.Addons
             public ModContent mod;
             public AudioContent audio;
             public MediaContent media;
+#if UNITY_5_3_OR_NEWER
             [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+#endif
             public ThemeContent theme;
         }
 
