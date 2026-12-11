@@ -12,13 +12,14 @@ namespace Vellocet.Central.Views;
     Justification = "The setup operation disposes its cancellation source in finally; closing cancels that operation.")]
 public partial class MainWindow : Window
 {
-    private readonly LauncherService _service;
+    private readonly string _manifest;
+    private LauncherService Service => Program.Service(_manifest);
     private CancellationTokenSource? _setup;
     private SetupStatus? _status;
     public MainWindow() : this(Program.Service()) { }
     internal MainWindow(LauncherService service)
     {
-        _service = service;
+        _manifest = service.Paths.Manifest;
         AvaloniaXamlLoader.Load(this);
         this.FindControl<SelectableTextBlock>("InstallPath")!.Text = service.Paths.InstallRoot;
         Opened += async (_, _) => await CheckAsync();
@@ -39,8 +40,8 @@ public partial class MainWindow : Window
         try
         {
             _status = recheck
-                ? await _service.SetupStatusAsync(engine: this.FindControl<TextBox>("EnginePath")!.Text)
-                : await _service.SetupStatusAsync();
+                ? await Service.SetupStatusAsync(engine: this.FindControl<TextBox>("EnginePath")!.Text)
+                : await Service.SetupStatusAsync();
             var sdkName = _status.Name + " SDK";
             Title = sdkName + " · Vellocet Central";
             this.FindControl<TextBlock>("Heading")!.Text = sdkName;
@@ -57,7 +58,7 @@ public partial class MainWindow : Window
             this.FindControl<TextBlock>("Workflow")!.Text = _status.Developer
                 ? "This connection uses your game project. Save maps to the editor and play them there."
                 : "Author in Vertex, then compile and play maps in your installed game. Your SDK supplies the assets and compiler.";
-            var types = await _service.ResourceTypesAsync();
+            var types = await Service.ResourceTypesAsync();
             this.FindControl<StackPanel>("ResourcePanel")!.IsVisible = types.Length > 0;
             this.FindControl<ComboBox>("ResourceType")!.ItemsSource = types;
             this.FindControl<ComboBox>("ResourceType")!.SelectedIndex = types.Length > 0 ? 0 : -1;
@@ -86,7 +87,7 @@ public partial class MainWindow : Window
         try
         {
             SetStatus("Preparing the compiler. The first import can take several minutes…");
-            await _service.ConfigureAsync(this.FindControl<TextBox>("EnginePath")!.Text,
+            await Service.ConfigureAsync(this.FindControl<TextBox>("EnginePath")!.Text,
                 this.FindControl<TextBox>("GamePath")!.Text, SetStatus, _setup.Token);
             OpenVertex();
         }
@@ -126,7 +127,7 @@ public partial class MainWindow : Window
             var id = this.FindControl<TextBox>("NewResourceId")!.Text ?? "";
             if (id.Length is < 1 or > 96 || id.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-' or '.')) || id is "." or "..")
                 throw new InvalidOperationException("Choose a lowercase resource ID using letters, numbers, underscores, dots or hyphens.");
-            var result = await _service.ResourceAsync("create", type, Path.Combine(parent, id),
+            var result = await Service.ResourceAsync("create", type, Path.Combine(parent, id),
                 null, false, null, SetStatus, _setup.Token);
             SetResource(result.Trim());
             SetStatus("Resource created. Edit the manifest and source files, then build.");
@@ -149,7 +150,7 @@ public partial class MainWindow : Window
             var output = action is "build" or "test" ? this.FindControl<TextBox>("ResourceOutput")!.Text : null;
             if (action is "build" or "test" && string.IsNullOrWhiteSpace(output)) throw new InvalidOperationException("Choose a build output folder.");
             SetStatus("Running " + action + "…");
-            await _service.ResourceAsync(action, type, source, output,
+            await Service.ResourceAsync(action, type, source, output,
                 action is "build" or "test" && this.FindControl<CheckBox>("ResourceRelease")!.IsChecked == true,
                 this.FindControl<TextBox>("GamePath")!.Text, SetStatus, _setup.Token);
             if (action == "edit") SetStatus("Save your source changes before building.");
@@ -165,7 +166,7 @@ public partial class MainWindow : Window
     private void OpenVertexClicked(object? sender, RoutedEventArgs args) => OpenVertex();
     private void OpenVertex()
     {
-        try { _service.OpenVertex(Program.Map, this.FindControl<TextBox>("GamePath")!.Text); Close(); }
+        try { Service.OpenVertex(Program.Map, this.FindControl<TextBox>("GamePath")!.Text); Close(); }
         catch (Exception error) { SetStatus(error.Message); }
     }
     private async void ChooseExecutableClicked(object? sender, RoutedEventArgs args)

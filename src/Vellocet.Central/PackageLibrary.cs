@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Vellocet Corporation. All rights reserved.
 // SPDX-License-Identifier: LicenseRef-Vellocet-Proprietary
 
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -210,11 +212,14 @@ internal sealed class PackageLibrary
 
         var root = Path.Combine(_root, package.Id);
         Directory.CreateDirectory(root);
-        using var installLock = File.Open(Path.Combine(root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        using var installLock = LockInstallation(root);
         if (package.IsSoftware && ReadInstalled(Path.Combine(root, CurrentName)) is { } active)
         {
             if (active.Sha256 == package.Sha256 && active.Version == package.Version)
+            {
+                PruneSoftware(root, active);
                 return;
+            }
             if (active.Sha256 != package.Sha256 && !package.IsNewerThan(active))
                 throw new InvalidOperationException("This release cannot replace the installed " + active.Name + ".");
         }
@@ -255,12 +260,123 @@ internal sealed class PackageLibrary
             var receipt = Path.Combine(staging, CurrentName);
             File.WriteAllText(receipt, JsonSerializer.Serialize(package, Json));
             File.Move(receipt, Path.Combine(root, CurrentName), overwrite: true);
+            if (package.IsSoftware) PruneSoftware(root, package);
         }
         finally
         {
             try { Directory.Delete(staging, recursive: true); }
             catch (IOException) { /* The staging directory is never treated as installed. */ }
             catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    internal void PruneSoftware()
+    {
+        try
+        {
+            if (!Directory.Exists(_root)) return;
+            foreach (var root in Directory.EnumerateDirectories(_root))
+            {
+                var id = Path.GetFileName(root);
+                if (!CentralUpdateProtocol.IsSoftware(id)) continue;
+                try
+                {
+                    if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) continue;
+                    using var installLock = LockInstallation(root);
+                    if (ReadInstalled(Path.Combine(root, CurrentName)) is { } active && active.Id == id)
+                        PruneSoftware(root, active);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Another instance may be updating this app. Retry on the next refresh.
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
+    private static FileStream LockInstallation(string root) =>
+        File.Open(Path.Combine(root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+
+    private void PruneSoftware(string root, LibraryPackage active)
+    {
+        try
+        {
+            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) return;
+            var older = new List<(LibraryPackage Package, DateTime InstalledAt)>();
+            foreach (var directory in new DirectoryInfo(root).EnumerateDirectories())
+            {
+                if (directory.Name.Length != 64 || !directory.Name.All(Uri.IsHexDigit) ||
+                    string.Equals(directory.Name, active.Sha256, StringComparison.OrdinalIgnoreCase) ||
+                    (directory.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+
+                var receipt = Path.Combine(directory.FullName, ReceiptName);
+                var package = ReadPackage(receipt);
+                if (package == null || package.Id != active.Id || package.Runtime != active.Runtime ||
+                    package.Sha256 != directory.Name || SoftwareOrder(package).CompareTo(SoftwareOrder(active)) > 0)
+                    continue;
+                older.Add((package, File.GetLastWriteTimeUtc(receipt)));
+            }
+
+            var previous = older.OrderByDescending(entry => SoftwareOrder(entry.Package))
+                .ThenByDescending(entry => entry.InstalledAt).Select(entry => entry.Package)
+                .FirstOrDefault(package => InstalledEntry(package) != null);
+            var obsolete = older.Where(entry => entry.Package != previous).ToArray();
+            if (obsolete.Length == 0 || RunningSoftware(active) is not { } running) return;
+
+            foreach (var (package, _) in obsolete)
+            {
+                var directory = VersionDirectory(package);
+                var files = Path.Combine(directory, "files");
+                // The process path can resolve a link in the packages root or use different separators.
+                var tail = Path.DirectorySeparatorChar + Path.Combine(package.Id, package.Sha256, "files", package.EntryPoint)
+                    .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+                if (running.Any(path => path.EndsWith(tail, StringComparison.OrdinalIgnoreCase))) continue;
+                try
+                {
+                    if (Directory.Exists(files)) Directory.Delete(files, recursive: true);
+                    Directory.Delete(directory, recursive: true);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // Keep the receipt if any package files could not be removed so cleanup can retry.
+                }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception) { }
+    }
+
+    private static (long Order, long ReleasedAt) SoftwareOrder(LibraryPackage package) =>
+        (package.IsVertex ? package.ReleaseOrder.GetValueOrDefault() : 0, package.ReleasedAt.GetValueOrDefault());
+
+    private static List<string>? RunningSoftware(LibraryPackage package)
+    {
+        var name = OperatingSystem.IsWindows() ? Path.GetFileNameWithoutExtension(package.EntryPoint) :
+            Path.GetFileName(package.EntryPoint);
+        var processes = new List<Process>();
+        var running = new List<string>();
+        try
+        {
+            processes.AddRange(Process.GetProcessesByName(name));
+            // macOS can fall back to a truncated name if the executable path is inaccessible.
+            if (OperatingSystem.IsMacOS() && name.Length > 15)
+                processes.AddRange(Process.GetProcessesByName(name[..15]));
+            foreach (var process in processes)
+            {
+                if (process.HasExited) continue;
+                if (process.MainModule?.FileName is not { Length: > 0 } path) return null;
+                running.Add(path);
+            }
+            return running;
+        }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception)
+        {
+            // A process may be starting, stopping, or inaccessible. Retry rather than assuming it is unused.
+            return null;
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
         }
     }
 
@@ -336,12 +452,18 @@ internal sealed class PackageLibrary
 
     private LibraryPackage? ReadInstalled(string path)
     {
+        var package = ReadPackage(path, validate: true);
+        return package?.Runtime == Runtime && InstalledEntry(package) != null ? package : null;
+    }
+
+    private static LibraryPackage? ReadPackage(string path, bool validate = false)
+    {
         if (!File.Exists(path)) return null;
         try
         {
             var package = Read<LibraryPackage>(path);
-            Validate(package);
-            return package.Runtime == Runtime && InstalledEntry(package) != null ? package : null;
+            if (validate) Validate(package);
+            return package;
         }
         catch (Exception error) when (error is IOException or JsonException or InvalidDataException or UnauthorizedAccessException)
         {

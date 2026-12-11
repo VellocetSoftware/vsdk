@@ -55,7 +55,7 @@ public partial class App : Application
         {
             var service = Program.Service();
             desktop.MainWindow = Program.ShowSetup && service.Paths.Manifests.Length == 1 && File.Exists(service.Paths.VertexExecutable) && service.Paths.RequiredVertexVersion == null
-                ? new MainWindow(service) : new LibraryWindow(service);
+                ? new MainWindow(service) : new LibraryWindow();
         }
 
         base.OnFrameworkInitializationCompleted();

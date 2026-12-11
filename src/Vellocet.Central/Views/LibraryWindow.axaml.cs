@@ -53,17 +53,13 @@ internal sealed record LibraryItem(
 public partial class LibraryWindow : Window
 {
     private readonly Dictionary<string, Bitmap> _bundledIcons = new(StringComparer.Ordinal);
-    private LauncherService _service;
     private LibraryItem[] _software = [];
     private LibraryItem[] _sdks = [];
     private CancellationTokenSource? _install;
     private bool _closed;
 
-    public LibraryWindow() : this(Program.Service()) { }
-
-    internal LibraryWindow(LauncherService service)
+    public LibraryWindow()
     {
-        _service = service;
         var assembly = typeof(LibraryWindow).Assembly.GetName().Name;
         var assets = new Uri($"avares://{assembly}/Assets/");
         const string suffix = "-library-icon.png";
@@ -102,6 +98,8 @@ public partial class LibraryWindow : Window
         _refreshing = true;
         try
         {
+            await Task.Run(Program.Library.PruneSoftware);
+            if (_closed) return;
             var loaded = await Program.Library.RefreshCatalogAsync();
             if (!_closed)
             {
@@ -120,9 +118,10 @@ public partial class LibraryWindow : Window
     private void Refresh()
     {
         var library = Program.Library;
+        var paths = Program.Service().Paths;
         var local = library.Installed.ToDictionary(package => package.Id, StringComparer.Ordinal);
         var releases = library.Available.ToDictionary(package => package.Id, StringComparer.Ordinal);
-        var editor = _service.Paths.OpenEditorExecutable;
+        var editor = paths.OpenEditorExecutable;
         var vertex = new LibraryItem("vertex", false, File.Exists(editor) ? editor : null,
             SelectReleases(releases, ["vertex"]), local.GetValueOrDefault("vertex"), _bundledIcons.GetValueOrDefault("vertex"));
         _software = [vertex, .. releases.Values.Concat(local.Values)
@@ -151,7 +150,7 @@ public partial class LibraryWindow : Window
             return new LibraryItem(group.Key, true, entry, choices,
                 installed, _bundledIcons.GetValueOrDefault(group.Key), LoadSdkIcon(entry), target);
         }).ToList();
-        foreach (var manifest in _service.Paths.Manifests.Where(path => library.ExtensionFor(path) == null))
+        foreach (var manifest in paths.Manifests.Where(path => library.ExtensionFor(path) == null))
         {
             sdks.Add(new LibraryItem("", true, manifest, [], null, null, LoadSdkIcon(manifest)));
         }
@@ -226,8 +225,13 @@ public partial class LibraryWindow : Window
                 service.Inspect();
                 await new MainWindow(service).ShowDialog(this);
             }
-            else if (item.Id == "vertex") _service.OpenEditor();
-            else LauncherService.OpenApplication(item.Entry!, item.Name);
+            else if (item.Id == "vertex") Program.Service().OpenEditor();
+            else
+            {
+                var library = Program.Library;
+                var entry = library.InstalledEntry(library.Installed.FirstOrDefault(package => package.Id == item.Id));
+                LauncherService.OpenApplication(entry ?? throw new FileNotFoundException(item.Name + " is unavailable."), item.Name);
+            }
         }
         catch (Exception error) { ShowStatus(error.Message); }
     }
@@ -366,7 +370,6 @@ public partial class LibraryWindow : Window
             if (_closed) return;
 
             CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
-            _service = Program.Service();
             Refresh();
             ShowStatus(item.Name + (item.CanOpen ? " is up to date." : " is installed."));
         }
