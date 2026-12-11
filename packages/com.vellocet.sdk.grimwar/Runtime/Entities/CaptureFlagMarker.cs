@@ -19,6 +19,10 @@ namespace Vellocet.Sdk.Entities
         [field: SerializeField, Min(1)]
         public int RequiredTerminals { get; private set; } = 1;
 
+        [field: Tooltip("Use Capture Seconds for this flag. Leave disabled to calculate capture time from its Uplink route.")]
+        [field: SerializeField]
+        public bool OverrideCaptureSeconds { get; private set; }
+
         protected override Vector3 InitialAuthoringSize => new(4f, 2.5f, 4f);
 
         protected override void Reset()
