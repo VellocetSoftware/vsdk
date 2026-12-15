@@ -10,61 +10,56 @@ namespace Vellocet.Central.Views;
     Justification = "The window cancels and disposes its sign-in operation when it closes.")]
 public partial class AccountSignInWindow : Window
 {
-    private readonly CancellationTokenSource _lifetime = new();
-    private string? _email;
+    private readonly CancellationTokenSource _lifetime = new(TimeSpan.FromMinutes(10));
+    private Uri? _address;
 
     public AccountSignInWindow()
     {
         InitializeComponent();
-        Opened += (_, _) => Input.Focus();
+        Opened += ConnectAsync;
         Closed += (_, _) => { _lifetime.Cancel(); _lifetime.Dispose(); };
     }
 
-    private async void ContinueClicked(object? sender, RoutedEventArgs args)
+    private async void ConnectAsync(object? sender, EventArgs args)
     {
-        var value = Input.Text?.Trim() ?? "";
-        var email = _email ?? value;
         var cancellation = _lifetime.Token;
-        ContinueButton.IsEnabled = Restart.IsEnabled = Input.IsEnabled = false;
-        Status.IsVisible = false;
         try
         {
-            await AccountPackageAccess.SignInAsync(email, _email == null ? null : value, cancellation);
-            if (cancellation.IsCancellationRequested) return;
-            if (_email != null) { Close(true); return; }
-            _email = email;
-            Heading.Text = "Check your email";
-            FieldLabel.Text = "Enter the sign-in code sent to " + email + ".";
-            Input.Text = "";
-            Input.MaxLength = 10;
-            ContinueButton.Content = "Sign in";
-            Restart.IsVisible = true;
+            var request = await AccountPackageAccess.BeginAsync(cancellation);
+            cancellation.ThrowIfCancellationRequested();
+            _address = new Uri(AccountPackageAccess.AccountUrl + $"?connect={request.Id:D}");
+            Code.Text = request.Id.ToString("N")[..8].ToUpperInvariant();
+            Code.IsVisible = ContinueButton.IsVisible = true;
+            await OpenBrowserAsync();
+            var token = await AccountPackageAccess.ExchangeAsync(request, cancellation);
+            if (IsVisible) Close(token);
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or InvalidOperationException)
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or
+            InvalidDataException or InvalidOperationException or System.Text.Json.JsonException)
         {
-            Status.Text = error is InvalidOperationException ? error.Message : "Could not reach Vellocet Central. Try again.";
-            Status.IsVisible = true;
-        }
-        finally
-        {
-            if (!cancellation.IsCancellationRequested)
-            {
-                ContinueButton.IsEnabled = Restart.IsEnabled = Input.IsEnabled = true;
-                Input.Focus();
-            }
+            if (!IsVisible) return;
+            ContinueButton.IsVisible = Code.IsVisible = false;
+            Status.Text = cancellation.IsCancellationRequested ? "Sign-in expired. Close this window and try again." :
+                error is InvalidOperationException ? error.Message : "Could not connect. Close this window and try again.";
         }
     }
 
-    private void RestartClicked(object? sender, RoutedEventArgs args)
+    private async Task OpenBrowserAsync()
     {
-        Input.MaxLength = 320;
-        Input.Text = _email;
-        _email = null;
-        Heading.Text = "Sign in to Vellocet Central";
-        FieldLabel.Text = "Email address";
-        ContinueButton.Content = "Email me a code";
-        Restart.IsVisible = Status.IsVisible = false;
-        Input.Focus();
+        Status.Text = await OpenBrowserAsync(this, _address!)
+            ? "Use your browser to sign in. Approve only if the codes match. This code expires in 10 minutes."
+            : "Could not open your browser. Choose Open browser to try again.";
     }
+
+    internal static async Task<bool> OpenBrowserAsync(Window window, Uri address)
+    {
+        try { return await window.Launcher.LaunchUriAsync(address); }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    private async void ContinueClicked(object? sender, RoutedEventArgs args) => await OpenBrowserAsync();
+    private void CancelClicked(object? sender, RoutedEventArgs args) => Close();
 }

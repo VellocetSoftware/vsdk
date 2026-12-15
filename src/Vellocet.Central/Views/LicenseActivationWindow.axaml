@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Vellocet.Central.Views.LicenseActivationWindow" Title="Activate license"
+        Icon="/Assets/vellocet-logo.ico" WindowStartupLocation="CenterOwner" Width="420"
+        CanResize="False" SizeToContent="Height" Classes="comfortable" FontSize="13"
+        Background="{DynamicResource Vellocet.Surface.Base}">
+  <StackPanel Margin="24" Spacing="20">
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+      <TextBlock x:Name="Email" Classes="muted" TextWrapping="Wrap" />
+    </StackPanel>
+    <StackPanel Spacing="6">
+      <Label Target="{Binding #KeyInput}" Content="License key" Classes="fieldLabel" />
+      <TextBox x:Name="KeyInput" PlaceholderText="Enter a 32-character key" MaxLength="64" PasswordChar="●" />
+      <TextBlock x:Name="Error" IsVisible="False" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button x:Name="Cancel" Content="Cancel" Classes="outline" IsCancel="True" />
+      <Button x:Name="Submit" Content="Activate license" Classes="primary" IsDefault="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

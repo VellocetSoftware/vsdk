@@ -130,11 +130,15 @@ internal sealed class LauncherService(LauncherPaths paths)
             Path.GetDirectoryName(manifest ?? Paths.VertexExecutable)!);
     }
 
-    internal static void OpenApplication(string executable, string name)
+    internal static void OpenApplication(string executable, string name, params string[] arguments)
     {
-        var bundle = OperatingSystem.IsMacOS() ? new FileInfo(executable).Directory!.Parent!.Parent!.FullName : null;
-        OpenApplication(executable, name, bundle, [], Path.GetDirectoryName(executable)!);
+        var bundle = ApplicationBundle(executable);
+        OpenApplication(executable, name, bundle, arguments, Path.GetDirectoryName(executable)!);
     }
+
+    internal static string? ApplicationBundle(string entry) =>
+        OperatingSystem.IsMacOS() && new FileInfo(entry).Directory is { Name: "MacOS", Parent: { Name: "Contents", Parent: { } app } }
+            && app.Extension.Equals(".app", StringComparison.OrdinalIgnoreCase) ? app.FullName : null;
 
     private static void OpenApplication(string executable, string name, string? bundle, IEnumerable<string> arguments,
         string workingDirectory)

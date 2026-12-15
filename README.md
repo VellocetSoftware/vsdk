@@ -1,7 +1,24 @@
 # Vellocet Central
 
-Vellocet Central opens Vertex and manages installed game SDKs. Choose **Open Vertex**
-to start the map editor, or **Manage SDK** beside a game to configure its engine
+Vellocet Central installs and opens Vertex, Stereoform and game SDKs.
+Use **Open project…** to open a map or audio project. The **…** menu on each
+installed app lets you reveal it in Finder or Explorer and copy its install path.
+**Updates** shows available releases, download progress and retry actions.
+
+In **Account**, choose **Sign in**. Use your Vellocet email code in the browser
+if prompted, then compare the code shown in Central before approving the desktop.
+The request expires in ten minutes. Central remembers the desktop for up to 30 days
+using macOS Keychain or Windows Credential Manager. **Sign out** disconnects this
+desktop. **Manage account** opens the website, where you can sign out all desktops.
+The browser has its own session and may ask you to sign in again.
+
+Choose **Activate license…** in Stereoform’s **…** menu or under **Account → Licenses**.
+Confirm the account shown in the dialog, enter your key and choose **Activate license**.
+If a download prompted activation, Central resumes it.
+Vertex and game SDK downloads check Steam ownership separately. Installed apps
+can open offline. The website and desktop share the same license grants.
+
+In **Extensions**, choose **Manage SDK** beside a game to configure its engine
 and installed game location. Completing setup prepares the writable compiler
 cache and registers the game in Vertex. The launcher offers
 map authoring and the standalone resource types supplied by the game SDK. Modders
@@ -38,7 +55,7 @@ compiler receive the new profile and `ProjectVersion.txt`.
 For desktop UI changes, use `development-plugin-for-avalonia` alongside `ui-ux-pro-max`
 and follow the Avalonia version pinned in the project.
 
-Vellocet Central pins `Vellocet.UI.Avalonia` 0.11.0 from `vendor/nuget`, matching
+Vellocet Central pins `Vellocet.UI.Avalonia` 0.17.4 from `vendor/nuget`, matching
 Vertex and Stereoform. `App.axaml` selects the Neutral accent preset for black-and-white controls. Black surfaces,
 control states, system typography and form spacing belong to `vellocet-ui`;
 SDK setup logic and field labels stay here. The setup window uses the shared

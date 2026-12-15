@@ -13,12 +13,18 @@ using Vellocet.Central.Updates;
 
 namespace Vellocet.Central;
 
+internal enum PackageAccess { Public, Steam, License }
+
 internal sealed record LibraryPackage(
     string Id, string Name, string Version, string Runtime, long Bytes, long UnpackedBytes,
     string Sha256, Uri Download, [property: JsonPropertyName("browserDownload")] bool RequiresAuthorization,
     string? SdkManifest, string? VertexVersion,
-    long? ReleasedAt = null, long? ReleaseOrder = null, long? VertexMinReleaseOrder = null, int? VertexSdkApi = null)
+    long? ReleasedAt = null, long? ReleaseOrder = null, long? VertexMinReleaseOrder = null, int? VertexSdkApi = null,
+    bool? RequiresLicense = null)
 {
+    internal PackageAccess Access => !RequiresAuthorization ? PackageAccess.Public :
+        (RequiresLicense ?? Id == "stereoform") ? PackageAccess.License : PackageAccess.Steam;
+
     internal bool IsVertex => Id == "vertex";
     internal bool IsSoftware => CentralUpdateProtocol.IsSoftware(Id);
 
@@ -39,7 +45,8 @@ internal sealed record LibraryPackage(
     }
 }
 
-internal sealed record PackageCatalog(int FormatVersion, LibraryPackage[] Packages, string[]? BuildProducts = null);
+internal sealed record PackageCatalog(int FormatVersion, LibraryPackage[] Packages,
+    string[]? BuildProducts = null, string[]? LicenseProducts = null);
 
 internal sealed record GameBuildChoice(string Product, string Build)
 {
@@ -132,11 +139,16 @@ internal sealed class PackageLibrary
             return;
         }
         if (!products.Contains(choice.Product) || !ValidBuild(choice.Build)) throw new InvalidDataException("Invalid game build.");
+        WriteLocalFile(path, choice.Product + Environment.NewLine + choice.Build + Environment.NewLine);
+    }
+
+    internal static void WriteLocalFile(string path, string text)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temporary = path + "." + Guid.NewGuid().ToString("N");
         try
         {
-            File.WriteAllLines(temporary, [choice.Product, choice.Build]);
+            File.WriteAllText(temporary, text);
             File.Move(temporary, path, overwrite: true);
         }
         finally { File.Delete(temporary); }
@@ -156,7 +168,10 @@ internal sealed class PackageLibrary
                 !package.Download.AbsolutePath.StartsWith("/central/download/", StringComparison.Ordinal)) return false;
         }
         BuildProducts = catalog.BuildProducts ?? [];
-        Available = updates.Values.ToArray();
+        Available = updates.Values.Select(package => package with
+        {
+            RequiresLicense = catalog.LicenseProducts?.Contains(package.Id)
+        }).ToArray();
         return true;
     }
 
@@ -204,7 +219,7 @@ internal sealed class PackageLibrary
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<int> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
+    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<(string Phase, int? Percent)> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
         if (!Available.Contains(package)) throw new InvalidDataException($"{package.Name} is unavailable for this computer.");
         if (source is null && package.RequiresAuthorization && authorizedDownload is null)
@@ -249,7 +264,7 @@ internal sealed class PackageLibrary
 
                 var candidate = Path.Combine(staging, "candidate");
                 var files = Path.Combine(candidate, "files");
-                await Task.Run(() => Extract(package, zip, files, cancellation), cancellation).ConfigureAwait(false);
+                await Task.Run(() => Extract(package, zip, files, progress, cancellation), cancellation).ConfigureAwait(false);
                 File.WriteAllText(Path.Combine(candidate, ReceiptName), JsonSerializer.Serialize(package, Json));
                 cancellation.ThrowIfCancellationRequested();
                 if (Directory.Exists(version)) Directory.Move(version, Path.Combine(staging, "incomplete-version"));
@@ -380,7 +395,7 @@ internal sealed class PackageLibrary
         }
     }
 
-    private static async Task CopyAsync(Stream input, string path, long expectedBytes, IProgress<int> progress,
+    private static async Task CopyAsync(Stream input, string path, long expectedBytes, IProgress<(string Phase, int? Percent)> progress,
         CancellationToken cancellation)
     {
         await using var output = File.Create(path);
@@ -397,17 +412,20 @@ internal sealed class PackageLibrary
             if (next != percent)
             {
                 percent = next;
-                progress.Report(percent);
+                progress.Report(("Transferring", percent));
             }
         }
         if (bytes != expectedBytes) throw new InvalidDataException("The archive is incomplete. Download it again.");
     }
 
-    private static void Extract(LibraryPackage package, string zip, string files, CancellationToken cancellation)
+    private static void Extract(LibraryPackage package, string zip, string files,
+        IProgress<(string Phase, int? Percent)> progress, CancellationToken cancellation)
     {
+        progress.Report(("Verifying", null));
         using var input = File.OpenRead(zip);
         if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(input), Convert.FromHexString(package.Sha256)))
             throw new InvalidDataException("This archive does not match the published release.");
+        progress.Report(("Installing", null));
         input.Position = 0;
         using var archive = new ZipArchive(input, ZipArchiveMode.Read);
         long unpacked = 0;
