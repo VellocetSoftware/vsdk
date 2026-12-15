@@ -7,7 +7,6 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Vellocet.Central.Updates;
 
@@ -20,13 +19,19 @@ internal enum PackageAccess { Public, Steam, License }
 
 internal sealed record LibraryPackage(
     string Id, string Name, string Version, string Runtime, long Bytes, long UnpackedBytes,
-    string Sha256, Uri Download, [property: JsonPropertyName("browserDownload")] bool RequiresAuthorization,
+    string Sha256, Uri Download, bool BrowserDownload,
     string? SdkManifest, string? VertexVersion,
     long? ReleasedAt = null, long? ReleaseOrder = null, long? VertexMinReleaseOrder = null, int? VertexSdkApi = null,
     bool? RequiresLicense = null)
 {
-    internal PackageAccess Access => !RequiresAuthorization ? PackageAccess.Public :
-        (RequiresLicense ?? Id == "stereoform") ? PackageAccess.License : PackageAccess.Steam;
+    internal PackageAccess Access => AccessFor(Id, RequiresLicense);
+
+    internal static PackageAccess AccessFor(string id, bool? requiresLicense = null) => id switch
+    {
+        "vertex" => PackageAccess.Public,
+        "stereoform" => PackageAccess.License,
+        _ => requiresLicense == true ? PackageAccess.License : PackageAccess.Steam
+    };
 
     internal bool IsVertex => Id == "vertex";
     internal bool IsSoftware => CentralUpdateProtocol.IsSoftware(Id);
@@ -167,7 +172,7 @@ internal sealed class PackageLibrary
         foreach (var package in updates.Values)
         {
             Validate(package);
-            if (!package.RequiresAuthorization || package.Download.GetLeftPart(UriPartial.Authority) != "https://central.vellocetsoftware.com" ||
+            if (!package.BrowserDownload || package.Download.GetLeftPart(UriPartial.Authority) != "https://central.vellocetsoftware.com" ||
                 !package.Download.AbsolutePath.StartsWith("/central/download/", StringComparison.Ordinal)) return false;
         }
         BuildProducts = catalog.BuildProducts ?? [];
@@ -225,7 +230,7 @@ internal sealed class PackageLibrary
     internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<InstallProgress> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
         if (!Available.Contains(package)) throw new InvalidDataException($"{package.Name} is unavailable for this computer.");
-        if (source is null && package.RequiresAuthorization && authorizedDownload is null)
+        if (source is null && package.Access != PackageAccess.Public && authorizedDownload is null)
             throw new InvalidOperationException($"Sign in to install {package.Name}.");
 
         var root = Path.Combine(_root, package.Id);

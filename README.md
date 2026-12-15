@@ -19,8 +19,10 @@ The browser has its own session and may ask you to sign in again.
 Choose **Activate license…** in Stereoform’s **…** menu or under **Account → Licenses**.
 Confirm the account shown in the dialog, enter your key and choose **Activate license**.
 If a download prompted activation, Central resumes it.
-Vertex and game SDK downloads check Steam ownership separately. Installed apps
-can open offline. The website and desktop share the same license grants.
+Vertex is free to install and update without Steam or a Vellocet account.
+Stereoform requires an active Vellocet license. The Grimwar and ANEURISM IV
+SDKs each require Steam ownership of the corresponding game. The Grimwar
+Playtest SDK checks playtest ownership separately. Installed apps can open offline.
 
 In **Extensions**, choose **Manage SDK** beside a game to configure its engine
 and installed game location. Completing setup prepares the writable compiler

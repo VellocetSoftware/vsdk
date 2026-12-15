@@ -43,7 +43,8 @@ internal sealed record LibraryItem(
     public bool CanUninstall => Installed != null;
     public bool HasFiles => Entry != null || Installed != null;
     public bool HasOptions => HasFiles || CanInstall || CanChooseBuild || CanActivate;
-    private PackageAccess? Access => (Release ?? Installed)?.Access;
+    private PackageAccess? Access => (Release ?? Installed)?.Access ??
+        (Id.Length == 0 ? null : LibraryPackage.AccessFor(Id));
     public bool CanActivate => Access == PackageAccess.License && !_licensed;
     public bool HasAccessLabel => AccessLabel != null;
     public string? AccessLabel { get; private set; }
@@ -56,12 +57,13 @@ internal sealed record LibraryItem(
         _licensed = profile?.Products.Contains(Id) == true;
         AccessLabel = Access switch
         {
+            PackageAccess.Public => "100% free",
             PackageAccess.Steam => "Steam ownership required",
             PackageAccess.License when _licensed => "License active",
             PackageAccess.License when profile != null => "License required",
             PackageAccess.License when checking => "Checking license…",
             PackageAccess.License when connected => "License status unavailable",
-            PackageAccess.License => "Sign in to check license",
+            PackageAccess.License => "License required",
             _ => null
         };
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
@@ -142,8 +144,8 @@ internal sealed record LibraryItem(
     public string ActionName => ActionLabel + " " + Name;
     public string OptionsName => Name + " options";
 
-    public string RowDetail => !IsExtension || (CanInstall && !HasFiles && Target == null)
-        ? AccessLabel ?? Detail : Detail;
+    public string RowDetail => !IsExtension ? AccessLabel ?? Detail :
+        AccessLabel == null ? Detail : $"{Detail} · {AccessLabel}";
 
     public string Detail => Id switch
     {

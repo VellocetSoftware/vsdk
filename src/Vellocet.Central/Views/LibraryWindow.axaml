@@ -73,6 +73,8 @@
     </Style>
     <Style Selector="ItemsControl.compact Grid.package">
       <Setter Property="ColumnSpacing" Value="7" />
+      <Setter Property="MinHeight" Value="60" />
+      <Setter Property="Margin" Value="0,10" />
     </Style>
     <Style Selector="Grid.package ContentControl.actions">
       <Setter Property="Width" Value="290" />
