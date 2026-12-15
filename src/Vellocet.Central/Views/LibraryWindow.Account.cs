@@ -4,8 +4,11 @@
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 
 namespace Vellocet.Central.Views;
+
+internal sealed record ActiveLicense(string Name, Bitmap? Icon);
 
 public partial class LibraryWindow
 {
@@ -41,17 +44,21 @@ public partial class LibraryWindow
         SessionState.Text = _checking && profile == null ? "Checking…" : !connected ? "Signed out" :
             _unverified ? "Unverified" : "Signed in";
         SessionAction.Classes.Set("primary", !connected);
-        SessionAction.Classes.Set("outline", connected);
+        SessionAction.Classes.Set("quiet", connected);
         SessionAction.Content = connected ? "Sign out" : "Sign in";
         AccountEmail.Text = profile?.Email ?? (_checking ? "Checking account…" : connected ? "Reconnect to verify your account." :
             "Sign in to view or activate licenses.");
         StorageWarning.Text = _account.StorageWarning;
         StorageWarning.IsVisible = _account.StorageWarning != null;
         Activation.IsVisible = connected;
-        Licenses.Text = _checking && profile == null ? "Checking licenses…" :
-            _unverified ? "License status unavailable." :
-            profile == null || profile.Products.Length == 0 ? "No active licenses." :
-            string.Join(Environment.NewLine, profile.Products.Select(id => ProductName(id) + " · Active"));
+        var products = _unverified ? null : profile?.Products;
+        Licenses.IsVisible = products is { Length: > 0 };
+        Licenses.ItemsSource = products?.Select(id => new ActiveLicense(ProductName(id), _bundledIcons.GetValueOrDefault(id))).ToArray();
+        LicenseState.IsVisible = !Licenses.IsVisible;
+        LicenseState.Text = _checking ? "Checking licenses…" :
+            _unverified ? "License status unavailable." : "No active licenses.";
+        ActivateLicense.Classes.Set("primary", !Licenses.IsVisible);
+        ActivateLicense.Classes.Set("outline", Licenses.IsVisible);
         foreach (var item in Packages) item.UpdateAccess(_unverified ? null : profile, connected, _checking);
     }
 

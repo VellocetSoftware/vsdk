@@ -72,8 +72,11 @@ internal sealed record LibraryItem(
     public static string RevealLabel => OperatingSystem.IsMacOS() ? "Show in Finder" : "Show in Explorer";
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
-    public string? Version => Installed?.Version ?? Release?.Version;
-    public string? Versions => HasUpdate ? $"{Version} → {Release!.Version}" : Version;
+    private string? Version => Installed?.Version ?? Release?.Version;
+    public string? DisplayVersion => Version is { Length: 40 } id && id.All(char.IsAsciiHexDigit) ? null : Version;
+    public string? VersionInfo => HasUpdate
+        ? $"Installed  {Version}\nAvailable  {Release!.Version}"
+        : Version;
     public string ActionLabel => (CanInstall, CanOpen) switch
     {
         (true, _) when Failed => "Retry",
@@ -102,13 +105,16 @@ internal sealed record LibraryItem(
     public string ActionName => ActionLabel + " " + Name;
     public string OptionsName => Name + " options";
 
+    public string RowDetail => !IsExtension || (CanInstall && !HasFiles && Target == null)
+        ? AccessLabel ?? Detail : Detail;
+
     public string Detail => Id switch
     {
         "vertex" => "Map and game content editor",
         "stereoform" => "Game audio authoring",
         _ when Target != null && (CanOpen || CanInstall) => Target.ToString(),
-        _ when IsExtension && !CanOpen && !CanInstall => "No compatible download has been published yet.",
-        _ when CanChooseBuild => "Automatic build · installed game",
+        _ when IsExtension && !CanOpen && !CanInstall => "No compatible build available",
+        _ when CanChooseBuild => "Automatic build",
         _ => "Vertex game extension"
     };
 }
@@ -285,7 +291,7 @@ public partial class LibraryWindow : Window
         Apps.IsVisible = RecentPanel.IsVisible = OpenProject.IsVisible = page == 0;
         PackageList.IsVisible = page is 1 or 2;
         CheckUpdates.IsVisible = page == 2;
-        ManageAccount.IsVisible = AccountPanel.IsVisible = page == -1;
+        AccountPanel.IsVisible = page == -1;
         AccountNavigation.Classes.Set("selected", page == -1);
         LibraryStatus.IsVisible = false;
         if (_offline && page >= 0) ShowStatus("Could not refresh the library. Check your connection and try again.");

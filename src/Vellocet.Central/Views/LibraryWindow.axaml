@@ -32,6 +32,7 @@
     </Style>
   </Window.Styles>
   <Window.Resources>
+    <StreamGeometry x:Key="AccountIcon">M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21c0-8 16-8 16 0</StreamGeometry>
     <DataTemplate x:Key="Options" x:DataType="views:LibraryItem">
       <Button Classes="quiet" Padding="8" Width="34" IsVisible="{Binding HasOptions}"
               AutomationProperties.Name="{Binding OptionsName}" ToolTip.Tip="{Binding OptionsName}">
@@ -75,11 +76,9 @@
               <Image Source="{Binding Icon}" Stretch="UniformToFill" />
             </Panel>
           </Border>
-          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding VersionInfo}">
             <TextBlock Text="{Binding Name}" Classes="sectionHeading" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Detail}" Classes="muted" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding AccessLabel}" Classes="muted" IsVisible="{Binding HasAccessLabel}" FontSize="12" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Versions}" Classes="location" ToolTip.Tip="{Binding Versions}" />
+            <TextBlock Text="{Binding RowDetail}" Classes="muted" TextWrapping="Wrap" />
           </StackPanel>
           <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource Actions}" MaxWidth="185" VerticalAlignment="Center" />
           <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource Options}" VerticalAlignment="Center" />
@@ -94,9 +93,10 @@
           <Image Grid.Row="1" Margin="16,-24,0,8" Width="48" Height="48" HorizontalAlignment="Left"
                  Source="{Binding Icon}" Stretch="UniformToFill" />
           <ContentControl Grid.Row="1" Grid.Column="1" Margin="0,4,10,0" Content="{Binding}" ContentTemplate="{StaticResource Options}" />
-          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" Margin="16,0" ColumnSpacing="8">
+          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" Margin="16,0" ColumnSpacing="8"
+                ToolTip.Tip="{Binding VersionInfo}">
             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="20" />
-            <TextBlock Grid.Column="1" Text="{Binding Version}" Classes="location" VerticalAlignment="Center" ToolTip.Tip="{Binding Versions}" />
+            <TextBlock Grid.Column="1" Text="{Binding DisplayVersion}" Classes="location" VerticalAlignment="Center" />
           </Grid>
           <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="16,3,14,0" Spacing="6">
             <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" />
@@ -142,7 +142,7 @@
         </ListBox>
         <Button x:Name="AccountNavigation" Classes="quiet nav" Grid.Row="2" Click="AccountPageClicked">
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <Path Classes="toolIcon" Data="M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21c0-8 16-8 16 0" />
+            <Path Classes="toolIcon" Data="{StaticResource AccountIcon}" />
             <StackPanel>
               <TextBlock Text="Account" />
               <TextBlock x:Name="SessionState" Classes="location" />
@@ -162,7 +162,6 @@
             </StackPanel>
           </Button>
           <Button Grid.Column="1" x:Name="CheckUpdates" Content="Check for updates" Classes="quiet" />
-          <Button Grid.Column="1" x:Name="ManageAccount" Content="Manage account ↗" Classes="quiet" Click="AccountClicked" />
         </Grid>
         <TextBlock x:Name="LibraryStatus" Classes="muted" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
         <ItemsControl x:Name="Apps" ItemTemplate="{StaticResource AppCard}" Margin="-6">
@@ -201,23 +200,53 @@
           <TextBlock Text="Recently updated" Classes="sectionHeading" />
           <ItemsControl x:Name="Completed" ItemTemplate="{StaticResource PackageRow}" />
         </StackPanel>
-        <StackPanel x:Name="AccountPanel" Spacing="16">
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="4">
-              <TextBlock Text="Vellocet account" Classes="sectionHeading" />
-              <TextBlock x:Name="AccountEmail" Classes="muted" TextWrapping="Wrap" />
-            </StackPanel>
-            <Button Grid.Column="1" x:Name="SessionAction" Classes="launchAction" Click="SessionClicked" />
-          </Grid>
-          <TextBlock x:Name="StorageWarning" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-          <Grid x:Name="Activation" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="4">
-              <TextBlock Text="Licenses" Classes="sectionHeading" />
-              <TextBlock x:Name="Licenses" Classes="muted" TextWrapping="Wrap" />
-            </StackPanel>
-            <Button Grid.Column="1" x:Name="ActivateLicense" Classes="launchAction primary"
-                    Content="Activate license…" Click="LicenseClicked" />
-          </Grid>
+        <StackPanel x:Name="AccountPanel" Spacing="24">
+          <Border Classes="section">
+            <Grid ColumnDefinitions="40,*" ColumnSpacing="14">
+              <Border Height="40" CornerRadius="20" Background="{DynamicResource Vellocet.Surface.Raised}" VerticalAlignment="Top">
+                <Path Classes="toolIcon" Data="{StaticResource AccountIcon}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="12">
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Vellocet account" Classes="sectionHeading" />
+                  <TextBlock x:Name="AccountEmail" Classes="muted" TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Manage account ↗" Classes="launchAction outline" Click="AccountClicked" />
+                  <Button x:Name="SessionAction" Classes="launchAction" Click="SessionClicked" />
+                </StackPanel>
+                <TextBlock x:Name="StorageWarning" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+            </Grid>
+          </Border>
+          <StackPanel x:Name="Activation" Spacing="12">
+            <TextBlock Text="Licenses" FontSize="18" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
+            <TextBlock x:Name="LicenseState" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="Licenses">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="views:ActiveLicense">
+                  <Border Classes="section" Padding="16,12">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                      <Image Width="32" Height="32" Source="{Binding Icon}" />
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Path Classes="toolIcon" Data="{StaticResource IconCheck}" MaxWidth="12" />
+                        <TextBlock Text="Active" Classes="muted" />
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="ActivateLicense" Classes="launchAction outline" HorizontalAlignment="Left"
+                    AutomationProperties.Name="Activate license" Click="LicenseClicked">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="toolIcon" Data="{StaticResource IconAdd}" Width="13" Height="13" />
+                <TextBlock Text="Activate license…" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
