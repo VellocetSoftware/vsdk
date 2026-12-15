@@ -110,7 +110,7 @@
   </Window.Resources>
   <Grid ColumnDefinitions="174,*">
     <Border Background="{DynamicResource Vellocet.Surface.Toolbar}" Padding="10,22,10,14">
-      <Grid RowDefinitions="Auto,*,Auto">
+      <Grid RowDefinitions="Auto,*,Auto,Auto">
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="7,0,0,24">
           <Image Source="/Assets/vellocet-logo.png" Width="28" Height="28" />
           <TextBlock Text="Vellocet Central" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -140,7 +140,24 @@
             </Grid>
           </ListBoxItem>
         </ListBox>
-        <Button x:Name="AccountNavigation" Classes="quiet nav" Grid.Row="2" Click="AccountPageClicked">
+        <Border x:Name="ActiveInstall" Grid.Row="2" x:DataType="views:LibraryItem" IsVisible="{Binding Busy, FallbackValue=False}"
+                Classes="section" Padding="6" Margin="0,0,0,8" Background="{DynamicResource Vellocet.Surface.Raised}">
+          <Grid ColumnDefinitions="*,28" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Button Classes="quiet nav" Padding="3,4" Click="ActiveInstallClicked" ToolTip.Tip="{Binding Name}">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Status}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" Classes="quiet" Padding="5" MinHeight="28" Click="CancelClicked"
+                    ToolTip.Tip="Cancel" AutomationProperties.Name="{Binding Name, StringFormat='Cancel {0}'}">
+              <Path Classes="toolIcon" Data="{StaticResource IconClose}" MaxWidth="12" />
+            </Button>
+            <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="4,0,4,4" Height="4" MinWidth="0" Value="{Binding Percent}"
+                         IsIndeterminate="{Binding Indeterminate}" Foreground="{DynamicResource Vellocet.Text.Primary}" />
+          </Grid>
+        </Border>
+        <Button x:Name="AccountNavigation" Classes="quiet nav" Grid.Row="3" Click="AccountPageClicked">
           <StackPanel Orientation="Horizontal" Spacing="10">
             <Path Classes="toolIcon" Data="{StaticResource AccountIcon}" />
             <StackPanel>

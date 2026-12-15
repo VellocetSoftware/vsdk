@@ -425,6 +425,7 @@ public partial class LibraryWindow : Window
         UpdatePackageActions();
         var release = item.Releases[0];
         item.Report("Preparing", busy: true);
+        ActiveInstall.DataContext = item;
 
         try
         {
@@ -492,6 +493,7 @@ public partial class LibraryWindow : Window
         finally
         {
             _install = null;
+            ActiveInstall.DataContext = null;
             if (!_closed)
             {
                 CheckUpdates.IsEnabled = !_refreshing;
@@ -508,6 +510,14 @@ public partial class LibraryWindow : Window
             var error = item.CanInstall ? _failures.GetValueOrDefault(item.Releases[0].Sha256).Message : null;
             item.Report(error, blocked: _install != null);
         }
+    }
+
+    private void ActiveInstallClicked(object? sender, RoutedEventArgs args)
+    {
+        if (ActiveInstall.DataContext is not LibraryItem item) return;
+        Navigation.SelectedIndex = item.HasUpdate ? 2 : item.IsExtension ? 1 : 0;
+        var list = Apps.IsVisible ? Apps : PackageList;
+        Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.BringIntoView(), DispatcherPriority.Loaded);
     }
 
     private void CancelClicked(object? sender, RoutedEventArgs args) => _install?.Cancel();

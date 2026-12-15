@@ -3,7 +3,9 @@
 Vellocet Central installs and opens Vertex, Stereoform and game SDKs.
 Use **Open project…** to open a map or audio project. The **…** menu on each
 installed app lets you reveal it in Finder or Explorer and copy its install path.
-**Updates** shows available releases, download progress and retry actions.
+**Updates** shows available releases and retry actions. While Central installs
+or updates a package, progress stays above **Account**. Select the package there
+to return to its row or choose **×** to cancel.
 
 In **Account**, choose **Sign in**. Use your Vellocet email code in the browser
 if prompted, then compare the code shown in Central before approving the desktop.
