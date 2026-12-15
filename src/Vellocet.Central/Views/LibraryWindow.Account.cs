@@ -39,15 +39,15 @@ public partial class LibraryWindow
     {
         var connected = _account.Connected;
         var profile = _account.Profile;
-        SessionAction.IsEnabled = !_checking && _install == null;
+        SignIn.IsEnabled = SessionAction.IsEnabled = !_checking && _install == null;
         ActivateLicense.IsEnabled = SessionAction.IsEnabled && profile != null && !_unverified;
         SessionState.Text = _checking && profile == null ? "Checking…" : !connected ? "Signed out" :
             _unverified ? "Unverified" : "Signed in";
-        SessionAction.Classes.Set("primary", !connected);
-        SessionAction.Classes.Set("quiet", connected);
-        SessionAction.Content = connected ? "Sign out" : "Sign in";
-        AccountEmail.Text = profile?.Email ?? (_checking ? "Checking account…" : connected ? "Reconnect to verify your account." :
-            "Sign in to view or activate licenses.");
+        SignedOut.IsVisible = !connected;
+        Profile.IsVisible = connected;
+        SignInCaption.Text = _install != null ? "Sign in when the installation finishes." :
+            _checking ? "Checking account…" : "Sign-in continues in your browser.";
+        AccountEmail.Text = profile?.Email ?? (_checking ? "Checking account…" : "Reconnect to verify your account.");
         StorageWarning.Text = _account.StorageWarning;
         StorageWarning.IsVisible = _account.StorageWarning != null;
         Activation.IsVisible = connected;

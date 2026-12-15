@@ -9,6 +9,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
@@ -18,7 +19,7 @@ namespace Vellocet.Central.Views;
 
 internal sealed record RecentProject(string Path, LibraryItem App)
 {
-    public string Name => System.IO.Path.GetFileName(Path);
+    public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
 }
 
 internal sealed record LibraryItem(
@@ -39,6 +40,7 @@ internal sealed record LibraryItem(
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
     public bool HasUpdate => CanInstall && Installed != null;
     public bool CanChooseBuild => IsExtension && Id is "aneurism-iv" or "grimwar";
+    public bool CanUninstall => Installed != null;
     public bool HasFiles => Entry != null || Installed != null;
     public bool HasOptions => HasFiles || CanInstall || CanChooseBuild || CanActivate;
     private PackageAccess? Access => (Release ?? Installed)?.Access;
@@ -67,7 +69,8 @@ internal sealed record LibraryItem(
     public bool CanManage => !Busy && !Blocked && !_checkingAccount;
     public bool CanAct => CanInstall ? CanManage : CanOpen;
     public bool AlsoOpen => CanInstall && CanOpen && !Busy;
-    public bool Current => !IsExtension && CanOpen && !CanInstall && Releases.Length != 0;
+    public bool PrimaryAction => !IsExtension || CanInstall;
+    public bool Current => CanOpen && !CanInstall && Releases.Length != 0;
     public string OpenName => "Open " + Name;
     public static string RevealLabel => OperatingSystem.IsMacOS() ? "Show in Finder" : "Show in Explorer";
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
@@ -86,20 +89,54 @@ internal sealed record LibraryItem(
     };
     public bool Blocked { get; private set; }
     public bool Busy { get; private set; }
-    public bool Failed => HasStatus && !Busy;
-    public bool HasStatus => Status != null;
+    public bool Failed => Status != null && !Busy;
+    public bool CanCancel { get; private set; }
+    public string? PercentLabel => Percent == null ? null : $"{Percent}%";
+    public string ProgressLabel => Percent == null ? Summary : $"{Summary} · {PercentLabel}";
+    public string? TransferDetail { get; private set; }
+    public string Summary => Failed ? "Failed" : Status ?? "Completed";
+    public IBrush Accent { get; } = Brush.Parse(Id switch
+    {
+        "vertex" => "#54C5D5",
+        "stereoform" => "#FF7555",
+        "grimwar" => "#F4C344",
+        "aneurism-iv" => "#FF6868",
+        _ => "#F6F6F6"
+    });
     public string? Status { get; private set; }
-    public bool Indeterminate => Percent == null;
+    public bool Indeterminate => Busy && Percent == null;
     public int? Percent { get; private set; }
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public void Report(string? message, int? percent = null, bool busy = false, bool blocked = false)
+    public void Report(string? message, int? percent = null, bool busy = false, bool blocked = false,
+        string? transferDetail = null, bool cancelling = false)
     {
-        Status = percent == null ? message : $"{message} · {percent}%";
+        Status = message;
+        TransferDetail = transferDetail;
         Percent = percent;
         Busy = busy;
+        CanCancel = busy && !cancelling;
         Blocked = blocked;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    }
+
+    public void ReportTransfer(InstallProgress step, bool fromFile)
+    {
+        string? detail = null;
+        if (!fromFile && step.Percent is < 100 && step.BytesPerSecond is double speed && speed > 0 && step.RemainingBytes > 0)
+        {
+            var seconds = Math.Ceiling(step.RemainingBytes / speed);
+            var time = seconds < 60 ? $"{seconds} s" : $"{Math.Ceiling(seconds / 60)} min";
+            var rate = speed switch
+            {
+                >= 1_000_000 => $"{speed / 1_000_000:0.#} MB/s",
+                >= 1000 => $"{speed / 1000:N0} KB/s",
+                _ => $"{speed:N0} B/s"
+            };
+            detail = $"{rate}  ·  About {time} left";
+        }
+        var phase = step.Percent == null ? step.Phase : fromFile ? "Reading" : "Downloading";
+        Report(phase, step.Percent, busy: true, transferDetail: detail);
     }
 
     public string ActionName => ActionLabel + " " + Name;
@@ -127,6 +164,7 @@ public partial class LibraryWindow : Window
     private LibraryItem[] _software = [];
     private LibraryItem[] _sdks = [];
     private CancellationTokenSource? _install;
+    private LibraryItem? _finished;
     private bool _closed;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<string, (string Message, bool FromFile)> _failures = new();
@@ -150,6 +188,15 @@ public partial class LibraryWindow : Window
             _bundledIcons.Add(key, new Bitmap(image));
         }
         InitializeComponent();
+        ExtensionLogo.Source = _bundledIcons.GetValueOrDefault("vertex");
+        SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 900;
+            Sidebar.Width = narrow ? 184 : 208;
+            Apps.Classes.Set("single", e.NewSize.Width < 790);
+            PackageList.Classes.Set("compact", narrow);
+            Completed.Classes.Set("compact", narrow);
+        };
         Navigation.SelectionChanged += (_, _) =>
         {
             PageScroll.ScrollToHome();
@@ -188,7 +235,7 @@ public partial class LibraryWindow : Window
             (sender != CheckUpdates && DateTime.UtcNow - _lastCheck < TimeSpan.FromSeconds(30))) return;
         _refreshing = true;
         CheckUpdates.IsEnabled = false;
-        CheckUpdates.Content = "Checking…";
+        RefreshLabel.Text = "Checking…";
         try
         {
             await Task.Run(Program.Library.PruneSoftware);
@@ -211,7 +258,7 @@ public partial class LibraryWindow : Window
         {
             _refreshing = false;
             CheckUpdates.IsEnabled = _install == null;
-            CheckUpdates.Content = "Check for updates";
+            RefreshLabel.Text = "Check for updates";
         }
     }
 
@@ -274,6 +321,7 @@ public partial class LibraryWindow : Window
 
         var previous = _sdks;
         _sdks = sdks.ToArray();
+        ClearCompletion();
         UpdatePackageActions();
         Apps.ItemsSource = _software;
         ShowProjects();
@@ -291,22 +339,39 @@ public partial class LibraryWindow : Window
         Apps.IsVisible = RecentPanel.IsVisible = OpenProject.IsVisible = page == 0;
         PackageList.IsVisible = page is 1 or 2;
         CheckUpdates.IsVisible = page == 2;
-        AccountPanel.IsVisible = page == -1;
+        AccountPanel.IsVisible = ManageAccount.IsVisible = page == -1;
+        ExtensionHeader.IsVisible = page == 1 && _sdks.Length > 0;
         AccountNavigation.Classes.Set("selected", page == -1);
         LibraryStatus.IsVisible = false;
         if (_offline && page >= 0) ShowStatus("Could not refresh the library. Check your connection and try again.");
-        var pending = Packages.Where(item => item.HasUpdate).ToArray();
-        UpdateCount.Text = pending.Length.ToString(System.Globalization.CultureInfo.CurrentCulture);
-        UpdateBadge.IsVisible = pending.Length > 0;
+        UpdateListings();
+        UpdateSession();
+    }
+
+    private void UpdateListings()
+    {
+        var page = Navigation.SelectedIndex;
+        var active = Packages.FirstOrDefault(item => item.Busy);
+        UpdateIndicator(active);
+        Operation.IsVisible = page == 2 && active != null;
+        Operation.Content = Operation.IsVisible ? active : null;
+
+        var pending = Packages.Where(item => !item.Busy && (item.HasUpdate || item.Failed))
+            .OrderByDescending(item => item.Failed).ToArray();
+        var count = Packages.Count(item => item.HasUpdate);
+        UpdateCount.Text = count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        UpdateBadge.IsVisible = count > 0;
+        AvailableTitle.IsVisible = page == 2 && pending.Length > 0;
+        AvailableTitle.Text = pending.Any(item => item.Failed) ? "Needs attention" : "Available updates";
         PackageList.ItemsSource = page switch { 1 => _sdks, 2 => pending, _ => null };
-        var completed = Packages.Where(item => item.CanOpen && !item.CanInstall && item.Installed != null &&
+        var completed = Packages.Where(item => item.Current && item.Installed != null &&
             _completed.Contains(item.Installed.Sha256)).ToArray();
         CompletedPanel.IsVisible = page == 2 && completed.Length > 0;
         Completed.ItemsSource = CompletedPanel.IsVisible ? completed : null;
-        EmptyLibrary.IsVisible = page == 1 && _sdks.Length == 0 || page == 2 && pending.Length == 0 && !_offline;
+        EmptyLibrary.IsVisible = page == 1 && _sdks.Length == 0 ||
+            page == 2 && active == null && pending.Length == 0 && !_offline;
         EmptyLibrary.Text = page == 1 ? "No extensions are available." :
             _catalogLoaded ? "Everything is up to date." : "Check for updates to refresh the library.";
-        UpdateSession();
     }
 
     private async void PackageActionClicked(object? sender, RoutedEventArgs args)
@@ -372,14 +437,70 @@ public partial class LibraryWindow : Window
             use.Click += (_, _) => dialog.Close(true);
             if (!await dialog.ShowDialog<bool>(this) || picker.SelectedItem is not GameBuildChoice selected) return;
             library.ChooseBuild(item.Id, selected);
-            if (await library.RefreshCatalogAsync()) Refresh();
-            else ShowStatus("Could not refresh your library. Check your connection and try again.");
+            if (!await library.RefreshCatalogAsync()) ShowStatus("Could not refresh your library. Check your connection and try again.");
+            else if (!_closed && _install == null) Refresh();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or HttpRequestException or
             TaskCanceledException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             ShowStatus("Could not load game builds. " + error.Message);
         }
+    }
+
+    private async void UninstallClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not MenuItem { DataContext: LibraryItem { Installed: { } package, CanManage: true } item }) return;
+
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var remove = new Button { Content = "Uninstall", Classes = { "danger" } };
+        var status = new TextBlock
+        {
+            Text = $"Remove all versions of {item.Name} installed by Central? " +
+                "This deletes files in those installation folders. Projects saved elsewhere and licenses are kept.",
+            TextWrapping = TextWrapping.Wrap
+        };
+        var dialog = new Window
+        {
+            Title = "Uninstall " + item.Name, Width = 400, SizeToContent = SizeToContent.Height,
+            CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20), Spacing = 20,
+                Children =
+                {
+                    status,
+                    new StackPanel
+                    {
+                        Classes = { "buttonLabel" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                        Children = { cancel, remove }
+                    }
+                }
+            }
+        };
+        cancel.Click += (_, _) => dialog.Close();
+        dialog.Closing += (_, e) => e.Cancel = !remove.IsEnabled;
+        remove.Click += async (_, _) =>
+        {
+            cancel.IsEnabled = remove.IsEnabled = false;
+            status.Text = $"Uninstalling {item.Name}…";
+            string result;
+            try
+            {
+                await Task.Run(() => Program.Library.Uninstall(package));
+                _completed.Remove(package.Sha256);
+                foreach (var release in item.Releases) _failures.Remove(release.Sha256);
+                result = item.Name + " uninstalled.";
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                result = $"Could not uninstall {item.Name}. {error.Message}";
+            }
+            remove.IsEnabled = true;
+            dialog.Close(result);
+        };
+        if (await dialog.ShowDialog<string?>(this) is not { } message || _closed) return;
+        Refresh();
+        ShowStatus(message);
     }
 
     private async void ImportPackageClicked(object? sender, RoutedEventArgs args)
@@ -425,7 +546,8 @@ public partial class LibraryWindow : Window
         UpdatePackageActions();
         var release = item.Releases[0];
         item.Report("Preparing", busy: true);
-        ActiveInstall.DataContext = item;
+        ClearCompletion();
+        UpdateListings();
 
         try
         {
@@ -465,18 +587,22 @@ public partial class LibraryWindow : Window
 
             operation.Token.ThrowIfCancellationRequested();
             item.Report(fromFile ? "Reading package…" : "Downloading…", busy: true);
-            var progress = new Progress<(string Phase, int? Percent)>(step =>
+            var progress = new Progress<InstallProgress>(step =>
             {
-                if (_closed || _install != operation) return;
-                var phase = step.Percent == null ? step.Phase : fromFile ? "Reading" : "Downloading";
-                item.Report(phase, step.Percent, busy: true);
+                if (!_closed && _install == operation && !operation.IsCancellationRequested)
+                    item.ReportTransfer(step, fromFile);
             });
             await Program.Library.InstallAsync(package, source, progress, operation.Token, download);
             if (_closed) return;
             CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
             _failures.Remove(release.Sha256);
-            if (item.HasUpdate) _completed.Add(package.Sha256);
+            _completed.Add(package.Sha256);
             Refresh();
+            if (Packages.FirstOrDefault(p => p.Id == item.Id) is { } installed)
+            {
+                _finished = installed;
+                _ = DismissCompletionAsync(installed);
+            }
             if (Navigation.SelectedIndex == 2 && !EmptyLibrary.IsVisible) ShowStatus(item.Name + (item.HasUpdate ? " updated." : " installed."));
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
@@ -488,16 +614,15 @@ public partial class LibraryWindow : Window
             var message = error is HttpRequestException or OperationCanceledException
                 ? "Download interrupted. Check your connection." : error.Message;
             _failures[release.Sha256] = (message, fromFile);
-            if (Navigation.SelectedIndex == -1) ShowStatus(item.Name + " download failed. See Apps or Extensions.");
         }
         finally
         {
             _install = null;
-            ActiveInstall.DataContext = null;
             if (!_closed)
             {
                 CheckUpdates.IsEnabled = !_refreshing;
                 UpdatePackageActions();
+                UpdateListings();
                 UpdateSession();
             }
         }
@@ -512,15 +637,42 @@ public partial class LibraryWindow : Window
         }
     }
 
-    private void ActiveInstallClicked(object? sender, RoutedEventArgs args)
+    private void UpdateIndicator(LibraryItem? active)
     {
-        if (ActiveInstall.DataContext is not LibraryItem item) return;
-        Navigation.SelectedIndex = item.HasUpdate ? 2 : item.IsExtension ? 1 : 0;
-        var list = Apps.IsVisible ? Apps : PackageList;
-        Dispatcher.UIThread.Post(() => list.ContainerFromItem(item)?.BringIntoView(), DispatcherPriority.Loaded);
+        var notice = active ?? _finished ?? Packages.FirstOrDefault(item => item.Failed);
+        ActiveInstall.Content = notice;
+        ActiveInstall.IsVisible = Navigation.SelectedIndex != 2 && notice != null;
     }
 
-    private void CancelClicked(object? sender, RoutedEventArgs args) => _install?.Cancel();
+    private void ClearCompletion()
+    {
+        _finished = null;
+        ActiveInstall.Opacity = 1;
+    }
+
+    private async Task DismissCompletionAsync(LibraryItem installed)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        if (_closed || !ReferenceEquals(_finished, installed)) return;
+        ActiveInstall.Opacity = 0;
+        await Task.Delay(TimeSpan.FromMilliseconds(150));
+        if (_closed || !ReferenceEquals(_finished, installed)) return;
+        ClearCompletion();
+        UpdateIndicator(null);
+    }
+
+    private void ActiveInstallClicked(object? sender, RoutedEventArgs args)
+    {
+        Navigation.SelectedIndex = 2;
+        PageScroll.ScrollToHome();
+    }
+
+    private void CancelClicked(object? sender, RoutedEventArgs args)
+    {
+        if (_install == null || sender is not Button { DataContext: LibraryItem { Busy: true } item }) return;
+        item.Report("Cancelling", busy: true, cancelling: true);
+        _install.Cancel();
+    }
 
     private void ShowStatus(string message)
     {

@@ -13,6 +13,9 @@ using Vellocet.Central.Updates;
 
 namespace Vellocet.Central;
 
+internal readonly record struct InstallProgress(string Phase, int? Percent = null,
+    double? BytesPerSecond = null, long RemainingBytes = 0);
+
 internal enum PackageAccess { Public, Steam, License }
 
 internal sealed record LibraryPackage(
@@ -219,7 +222,7 @@ internal sealed class PackageLibrary
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<(string Phase, int? Percent)> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
+    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<InstallProgress> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
         if (!Available.Contains(package)) throw new InvalidDataException($"{package.Name} is unavailable for this computer.");
         if (source is null && package.RequiresAuthorization && authorizedDownload is null)
@@ -272,6 +275,7 @@ internal sealed class PackageLibrary
             }
 
             cancellation.ThrowIfCancellationRequested();
+            progress.Report(new InstallProgress("Installing"));
             var receipt = Path.Combine(staging, CurrentName);
             File.WriteAllText(receipt, JsonSerializer.Serialize(package, Json));
             File.Move(receipt, Path.Combine(root, CurrentName), overwrite: true);
@@ -313,26 +317,64 @@ internal sealed class PackageLibrary
     private static FileStream LockInstallation(string root) =>
         File.Open(Path.Combine(root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
+    internal void Uninstall(LibraryPackage package)
+    {
+        Validate(package);
+        var root = Path.Combine(_root, package.Id);
+        if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("The installation folder is a link.");
+
+        using var installLock = LockInstallation(root);
+        var current = Path.Combine(root, CurrentName);
+        var versions = ManagedVersions(root, package).ToArray();
+        if (ReadInstalled(current) != package || !versions.Any(entry => entry.Package.Sha256 == package.Sha256))
+            throw new IOException("The installation changed. Refresh the library and try again.");
+
+        var app = package.IsSoftware ? package : Installed.FirstOrDefault(p => p.IsVertex);
+        if (app != null && (RunningSoftware(app) is not { } running || running.Count != 0))
+            throw new InvalidOperationException($"Close {app.Name} and try again.");
+
+        // Keep the active version usable if removing a retained version fails.
+        foreach (var (version, _) in versions.OrderBy(entry => entry.Package.Sha256 == package.Sha256))
+            RemoveVersion(version);
+        File.Delete(current);
+    }
+
+    private static IEnumerable<(LibraryPackage Package, DateTime InstalledAt)> ManagedVersions(string root, LibraryPackage active)
+    {
+        foreach (var directory in new DirectoryInfo(root).EnumerateDirectories())
+        {
+            if (directory.Name.Length != 64 || !directory.Name.All(Uri.IsHexDigit) ||
+                (directory.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            var receipt = Path.Combine(directory.FullName, ReceiptName);
+            var package = ReadPackage(receipt, validate: true);
+            if (package?.Id == active.Id && package.Runtime == active.Runtime && package.Sha256 == directory.Name)
+                yield return (package, File.GetLastWriteTimeUtc(receipt));
+        }
+    }
+
+    private void RemoveVersion(LibraryPackage package)
+    {
+        var directory = VersionDirectory(package);
+        var files = Path.Combine(directory, "files");
+        if (Directory.Exists(files))
+        {
+            if ((File.GetAttributes(files) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("The package files folder is a link.");
+            Directory.Delete(files, recursive: true);
+        }
+        File.Delete(Path.Combine(directory, ReceiptName));
+        if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
+    }
+
     private void PruneSoftware(string root, LibraryPackage active)
     {
         try
         {
             if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) return;
-            var older = new List<(LibraryPackage Package, DateTime InstalledAt)>();
-            foreach (var directory in new DirectoryInfo(root).EnumerateDirectories())
-            {
-                if (directory.Name.Length != 64 || !directory.Name.All(Uri.IsHexDigit) ||
-                    string.Equals(directory.Name, active.Sha256, StringComparison.OrdinalIgnoreCase) ||
-                    (directory.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-
-                var receipt = Path.Combine(directory.FullName, ReceiptName);
-                var package = ReadPackage(receipt);
-                if (package == null || package.Id != active.Id || package.Runtime != active.Runtime ||
-                    package.Sha256 != directory.Name || SoftwareOrder(package).CompareTo(SoftwareOrder(active)) > 0)
-                    continue;
-                older.Add((package, File.GetLastWriteTimeUtc(receipt)));
-            }
-
+            var older = ManagedVersions(root, active).Where(entry =>
+                !string.Equals(entry.Package.Sha256, active.Sha256, StringComparison.OrdinalIgnoreCase) &&
+                SoftwareOrder(entry.Package).CompareTo(SoftwareOrder(active)) <= 0).ToArray();
             var previous = older.OrderByDescending(entry => SoftwareOrder(entry.Package))
                 .ThenByDescending(entry => entry.InstalledAt).Select(entry => entry.Package)
                 .FirstOrDefault(package => InstalledEntry(package) != null);
@@ -341,16 +383,13 @@ internal sealed class PackageLibrary
 
             foreach (var (package, _) in obsolete)
             {
-                var directory = VersionDirectory(package);
-                var files = Path.Combine(directory, "files");
                 // The process path can resolve a link in the packages root or use different separators.
                 var tail = Path.DirectorySeparatorChar + Path.Combine(package.Id, package.Sha256, "files", package.EntryPoint)
                     .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
                 if (running.Any(path => path.EndsWith(tail, StringComparison.OrdinalIgnoreCase))) continue;
                 try
                 {
-                    if (Directory.Exists(files)) Directory.Delete(files, recursive: true);
-                    Directory.Delete(directory, recursive: true);
+                    RemoveVersion(package);
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 {
@@ -395,7 +434,7 @@ internal sealed class PackageLibrary
         }
     }
 
-    private static async Task CopyAsync(Stream input, string path, long expectedBytes, IProgress<(string Phase, int? Percent)> progress,
+    private static async Task CopyAsync(Stream input, string path, long expectedBytes, IProgress<InstallProgress> progress,
         CancellationToken cancellation)
     {
         await using var output = File.Create(path);
@@ -403,29 +442,38 @@ internal sealed class PackageLibrary
         long bytes = 0;
         int count;
         var percent = -1;
+        var sample = Stopwatch.StartNew();
+        long sampleBytes = 0;
+        double? speed = null;
         while ((count = await input.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
         {
             bytes += count;
             if (bytes > expectedBytes) throw new InvalidDataException("The archive is larger than the published download.");
             await output.WriteAsync(buffer.AsMemory(0, count), cancellation).ConfigureAwait(false);
             var next = (int)(100.0 * bytes / expectedBytes);
-            if (next != percent)
+            var elapsed = sample.Elapsed.TotalSeconds;
+            if (next == percent && elapsed < 1) continue;
+            if (elapsed >= 1)
             {
-                percent = next;
-                progress.Report(("Transferring", percent));
+                var rate = (bytes - sampleBytes) / elapsed;
+                speed = speed is double last ? last * 0.75 + rate * 0.25 : rate;
+                sampleBytes = bytes;
+                sample.Restart();
             }
+            percent = next;
+            progress.Report(new InstallProgress("Transferring", percent, speed, expectedBytes - bytes));
         }
         if (bytes != expectedBytes) throw new InvalidDataException("The archive is incomplete. Download it again.");
     }
 
     private static void Extract(LibraryPackage package, string zip, string files,
-        IProgress<(string Phase, int? Percent)> progress, CancellationToken cancellation)
+        IProgress<InstallProgress> progress, CancellationToken cancellation)
     {
-        progress.Report(("Verifying", null));
+        progress.Report(new InstallProgress("Verifying"));
         using var input = File.OpenRead(zip);
         if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(input), Convert.FromHexString(package.Sha256)))
             throw new InvalidDataException("This archive does not match the published release.");
-        progress.Report(("Installing", null));
+        progress.Report(new InstallProgress("Extracting"));
         input.Position = 0;
         using var archive = new ZipArchive(input, ZipArchiveMode.Read);
         long unpacked = 0;

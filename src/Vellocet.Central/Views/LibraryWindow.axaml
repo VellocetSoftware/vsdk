@@ -1,27 +1,51 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:Vellocet.UI.Avalonia"
+        xmlns:chrome="using:Avalonia.Controls.Chrome"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="34"
         xmlns:views="using:Vellocet.Central.Views"
         x:Class="Vellocet.Central.Views.LibraryWindow" Title="Vellocet Central"
-        Icon="/Assets/vellocet-logo.ico" Classes="comfortable" FontSize="13"
+        Icon="/Assets/vellocet-logo.ico" Classes="comfortable" FontSize="14"
         Width="960" Height="620" MinWidth="660" MinHeight="400">
+  <Window.WindowDecorationsTheme>
+    <ControlTheme TargetType="chrome:WindowDrawnDecorations" BasedOn="{StaticResource {x:Type chrome:WindowDrawnDecorations}}">
+      <Style Selector="^ /template/ Panel#PART_TitleTextPanel">
+        <Setter Property="Opacity" Value="0" />
+      </Style>
+    </ControlTheme>
+  </Window.WindowDecorationsTheme>
   <Window.Styles>
+    <Style Selector="Button.quiet:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.quiet:disabled Path.toolIcon">
+      <Setter Property="Stroke" Value="{DynamicResource Vellocet.Text.Muted}" />
+    </Style>
     <Style Selector="ListBox.navigation">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="ListBox.navigation ListBoxItem">
-      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="MinHeight" Value="36" />
       <Setter Property="CornerRadius" Value="{DynamicResource Vellocet.Radius.Control}" />
-      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Padding" Value="12,7" />
       <Setter Property="Margin" Value="0,0,0,4" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ListBox.navigation TextBlock">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector="ProgressBar:horizontal">
+      <Setter Property="CornerRadius" Value="2.5" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Height" Value="5" />
+      <Setter Property="Background" Value="{DynamicResource Vellocet.Border.Default}" />
+    </Style>
     <Style Selector="Button.launchAction">
-      <Setter Property="MinWidth" Value="74" />
-      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="MinWidth" Value="82" />
+      <Setter Property="Padding" Value="15,5" />
     </Style>
     <Style Selector="Button.nav">
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -30,8 +54,71 @@
     <Style Selector="Button.nav.selected">
       <Setter Property="Background" Value="{DynamicResource Vellocet.Selection.Background}" />
     </Style>
+    <Style Selector="ItemsControl#Apps">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ItemsControl#Apps.single">
+      <Setter Property="ItemsPanel">
+        <ItemsPanelTemplate><UniformGrid Columns="1" /></ItemsPanelTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="TextBlock.sectionHeading">
+      <Setter Property="FontSize" Value="20" />
+    </Style>
+    <Style Selector="Grid.package">
+      <Setter Property="ColumnSpacing" Value="14" />
+      <Setter Property="MinHeight" Value="80" />
+    </Style>
+    <Style Selector="ItemsControl.compact Grid.package">
+      <Setter Property="ColumnSpacing" Value="7" />
+    </Style>
+    <Style Selector="Grid.package ContentControl.actions">
+      <Setter Property="Width" Value="290" />
+    </Style>
+    <Style Selector="ItemsControl.compact ContentControl.actions">
+      <Setter Property="Width" Value="202" />
+    </Style>
+    <Style Selector="Grid.package Grid.idle">
+      <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+    <Style Selector="Grid.package Button.launchAction">
+      <Setter Property="MinWidth" Value="108" />
+      <Setter Property="MinHeight" Value="32" />
+      <Setter Property="Padding" Value="10,5" />
+    </Style>
+    <Style Selector="ItemsControl.compact Button.launchAction">
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="MinWidth" Value="66" />
+      <Setter Property="Padding" Value="9,5" />
+    </Style>
+    <Style Selector="StackPanel.current">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="Grid.package StackPanel.current">
+      <Setter Property="Grid.Column" Value="0" />
+    </Style>
+    <Style Selector="Grid.package StackPanel.commands">
+      <Setter Property="Grid.Column" Value="1" />
+    </Style>
+    <Style Selector="Ellipse.ring">
+      <Setter Property="Stroke" Value="{DynamicResource Vellocet.Text.Primary}" />
+      <Setter Property="StrokeThickness" Value="1" />
+      <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.product">
+      <Setter Property="FontSize" Value="17" />
+    </Style>
+    <Style Selector="ItemsControl.compact TextBlock.product">
+      <Setter Property="FontSize" Value="14" />
+    </Style>
   </Window.Styles>
   <Window.Resources>
+    <StreamGeometry x:Key="Chevron">M8 4l8 8-8 8</StreamGeometry>
     <StreamGeometry x:Key="AccountIcon">M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21c0-8 16-8 16 0</StreamGeometry>
     <DataTemplate x:Key="Options" x:DataType="views:LibraryItem">
       <Button Classes="quiet" Padding="8" Width="34" IsVisible="{Binding HasOptions}"
@@ -44,92 +131,135 @@
             <MenuItem Header="Choose game build…" IsVisible="{Binding CanChooseBuild}" IsEnabled="{Binding CanManage}" Click="ChooseBuildClicked" />
             <MenuItem Header="Activate license…" IsVisible="{Binding CanActivate}" IsEnabled="{Binding CanManage}" Click="ProductLicenseClicked" />
             <MenuItem Header="Install from file…" IsVisible="{Binding CanInstall}" IsEnabled="{Binding CanManage}" Click="ImportPackageClicked" />
+            <MenuItem Header="Uninstall…" IsVisible="{Binding CanUninstall}" IsEnabled="{Binding CanManage}" Click="UninstallClicked" />
           </MenuFlyout>
         </Button.Flyout>
       </Button>
     </DataTemplate>
+    <DataTemplate x:Key="ProductIcon" x:DataType="views:LibraryItem">
+      <Border CornerRadius="{DynamicResource Vellocet.Radius.Control}" ClipToBounds="True">
+        <Panel>
+          <Path Classes="toolIcon" Data="{StaticResource IconGroup}" IsVisible="{Binding UsesFallbackIcon}" />
+          <Image Source="{Binding Icon}" Stretch="UniformToFill" />
+        </Panel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="ProductInfo" x:DataType="views:LibraryItem">
+      <StackPanel Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding VersionInfo}">
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Classes="product" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding RowDetail}" Classes="muted" TextWrapping="Wrap" />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="Cancel" x:DataType="views:LibraryItem">
+      <Button Padding="6" MinHeight="26" Width="26" Height="26" CornerRadius="13" BorderThickness="0" Background="{DynamicResource Vellocet.Surface.Hover}" Click="CancelClicked"
+              IsEnabled="{Binding CanCancel}" ToolTip.Tip="Cancel" AutomationProperties.Name="{Binding Name, StringFormat='Cancel {0}'}">
+        <Path Classes="toolIcon" Data="{StaticResource IconClose}" MaxWidth="10" />
+      </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="Progress" x:DataType="views:LibraryItem">
+      <ProgressBar Value="{Binding Percent, TargetNullValue=0}" IsIndeterminate="{Binding Indeterminate}"
+                   Foreground="{Binding Accent}" AutomationProperties.Name="{Binding Name}" />
+    </DataTemplate>
     <DataTemplate x:Key="Actions" x:DataType="views:LibraryItem">
-      <StackPanel Spacing="6">
-        <TextBlock Text="{Binding Status}" IsVisible="{Binding HasStatus}" TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite" />
-        <ProgressBar IsVisible="{Binding Busy}" Value="{Binding Percent}" IsIndeterminate="{Binding Indeterminate}"
-                     Height="5" Foreground="{DynamicResource Vellocet.Text.Primary}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <Button Classes="launchAction outline" Content="Open" IsVisible="{Binding AlsoOpen}"
-                  Click="OpenPackageClicked" AutomationProperties.Name="{Binding OpenName}" />
-          <Button Classes="primary launchAction" Content="{Binding ActionLabel}" IsVisible="{Binding !Busy}"
-                  IsEnabled="{Binding CanAct}" AutomationProperties.Name="{Binding ActionName}" Click="PackageActionClicked" />
-          <Button Classes="launchAction outline" Content="Cancel" IsVisible="{Binding Busy}" Click="CancelClicked" />
-          <StackPanel IsVisible="{Binding Current}" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-            <Path Classes="toolIcon" Data="{StaticResource IconCheck}" MaxWidth="12" />
-            <TextBlock Text="Up to date" Classes="muted" FontSize="12" />
+      <Grid MinHeight="36">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding Busy}" VerticalAlignment="Center">
+          <StackPanel VerticalAlignment="Center" Spacing="8">
+            <TextBlock Text="{Binding ProgressLabel}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Progress}" />
           </StackPanel>
+          <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource Cancel}" VerticalAlignment="Center" />
+        </Grid>
+        <Grid Classes="idle" IsVisible="{Binding !Busy}" VerticalAlignment="Center" ColumnDefinitions="Auto,Auto" ColumnSpacing="12">
+          <StackPanel Classes="commands" Orientation="Horizontal" Spacing="8">
+            <Button Classes="launchAction outline" Content="Open" IsVisible="{Binding AlsoOpen}"
+                    Click="OpenPackageClicked" AutomationProperties.Name="{Binding OpenName}" />
+            <Button Classes="launchAction" Classes.primary="{Binding PrimaryAction}" Content="{Binding ActionLabel}" IsEnabled="{Binding CanAct}"
+                    AutomationProperties.Name="{Binding ActionName}" Click="PackageActionClicked" />
+          </StackPanel>
+          <StackPanel Classes="current" IsVisible="{Binding Current}" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Path Classes="toolIcon" Data="{StaticResource IconCheck}" MaxWidth="12" />
+            <TextBlock Text="Up to date" Classes="muted" TextWrapping="NoWrap" />
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="Error" x:DataType="views:LibraryItem">
+      <TextBlock Text="{Binding Status}" IsVisible="{Binding Failed}" TextWrapping="Wrap" Margin="0,12,0,0"
+                 Foreground="{DynamicResource Vellocet.Status.Error}" AutomationProperties.LiveSetting="Polite" />
+    </DataTemplate>
+    <DataTemplate x:Key="PackageRow" x:DataType="views:LibraryItem">
+      <Grid Classes="package" ColumnDefinitions="44,*,Auto,Auto" RowDefinitions="*,Auto">
+        <ContentControl Height="44" Content="{Binding}" ContentTemplate="{StaticResource ProductIcon}" VerticalAlignment="Center" />
+        <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ProductInfo}" VerticalAlignment="Center" />
+        <ContentControl Grid.Column="2" Classes="actions" Content="{Binding}" ContentTemplate="{StaticResource Actions}" VerticalAlignment="Center" />
+        <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource Options}" VerticalAlignment="Center" />
+        <ContentControl Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Content="{Binding}" ContentTemplate="{StaticResource Error}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="DetailedOperation" x:DataType="views:LibraryItem">
+      <StackPanel Spacing="16" Margin="4,12,4,18">
+        <Grid ColumnDefinitions="44,*,Auto,Auto" ColumnSpacing="14">
+          <ContentControl Height="44" Content="{Binding}" ContentTemplate="{StaticResource ProductIcon}" />
+          <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ProductInfo}" VerticalAlignment="Center" />
+          <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource Cancel}" VerticalAlignment="Center" />
+          <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource Options}" VerticalAlignment="Center" />
+        </Grid>
+        <StackPanel Spacing="7">
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Progress}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <TextBlock Text="{Binding ProgressLabel}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Grid.Column="1" Text="{Binding TransferDetail}" Classes="muted" />
+          </Grid>
         </StackPanel>
       </StackPanel>
     </DataTemplate>
-    <DataTemplate x:Key="PackageRow" x:DataType="views:LibraryItem">
-      <Border Classes="section" Margin="0,0,0,10" Padding="13">
-        <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="12">
-          <Border CornerRadius="{DynamicResource Vellocet.Radius.Control}" ClipToBounds="True" Height="40" VerticalAlignment="Center">
-            <Panel>
-              <Path Classes="toolIcon" Data="{StaticResource IconGroup}" IsVisible="{Binding UsesFallbackIcon}" />
-              <Image Source="{Binding Icon}" Stretch="UniformToFill" />
-            </Panel>
-          </Border>
-          <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding VersionInfo}">
-            <TextBlock Text="{Binding Name}" Classes="sectionHeading" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding RowDetail}" Classes="muted" TextWrapping="Wrap" />
-          </StackPanel>
-          <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource Actions}" MaxWidth="185" VerticalAlignment="Center" />
-          <ContentControl Grid.Column="3" Content="{Binding}" ContentTemplate="{StaticResource Options}" VerticalAlignment="Center" />
-        </Grid>
-      </Border>
-    </DataTemplate>
     <DataTemplate x:Key="AppCard" x:DataType="views:LibraryItem">
-      <Border Classes="section" ClipToBounds="True" Padding="0" Margin="6">
-        <Grid RowDefinitions="104,Auto,Auto,*,Auto" ColumnDefinitions="*,Auto">
+      <Border Background="{DynamicResource Vellocet.Surface.Control}" ClipToBounds="True"
+              CornerRadius="{DynamicResource Vellocet.Radius.Surface}" Margin="9">
+        <Grid RowDefinitions="112,Auto,Auto,*,Auto" ColumnDefinitions="*,Auto">
           <Image Grid.ColumnSpan="2" Source="{Binding Banner}" Stretch="UniformToFill" ClipToBounds="True"
                  RenderOptions.BitmapInterpolationMode="HighQuality" />
-          <Image Grid.Row="1" Margin="16,-24,0,8" Width="48" Height="48" HorizontalAlignment="Left"
+          <Image Grid.Row="1" Margin="20,-27,0,7" Width="54" Height="54" HorizontalAlignment="Left"
                  Source="{Binding Icon}" Stretch="UniformToFill" />
           <ContentControl Grid.Row="1" Grid.Column="1" Margin="0,4,10,0" Content="{Binding}" ContentTemplate="{StaticResource Options}" />
-          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" Margin="16,0" ColumnSpacing="8"
+          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" Margin="20,0" ColumnSpacing="8"
                 ToolTip.Tip="{Binding VersionInfo}">
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="20" />
-            <TextBlock Grid.Column="1" Text="{Binding DisplayVersion}" Classes="location" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Name}" Classes="heading" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1" Text="{Binding DisplayVersion}" MaxWidth="76" Classes="location" VerticalAlignment="Center" />
           </Grid>
-          <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="16,3,14,0" Spacing="6">
+          <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="20,5,18,0" Spacing="8">
             <TextBlock Classes="muted" Text="{Binding Detail}" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding AccessLabel}" IsVisible="{Binding HasAccessLabel}" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding AccessLabel}" IsVisible="{Binding HasAccessLabel}" FontSize="13" TextWrapping="Wrap" />
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Error}" IsVisible="{Binding Failed}" />
           </StackPanel>
-          <ContentControl Grid.Row="4" Grid.ColumnSpan="2" Margin="16,15,14,16"
+          <ContentControl Grid.Row="4" Grid.ColumnSpan="2" Margin="20,14,20,16"
                           Content="{Binding}" ContentTemplate="{StaticResource Actions}" HorizontalContentAlignment="Stretch" />
         </Grid>
       </Border>
     </DataTemplate>
   </Window.Resources>
-  <Grid ColumnDefinitions="174,*">
-    <Border Background="{DynamicResource Vellocet.Surface.Toolbar}" Padding="10,22,10,14">
+  <Grid ColumnDefinitions="Auto,*" RowDefinitions="34,*">
+    <Border x:Name="Sidebar" Width="208" Grid.RowSpan="2" Background="{DynamicResource Vellocet.Surface.Panel}" Padding="12,42,12,14">
       <Grid RowDefinitions="Auto,*,Auto,Auto">
-        <StackPanel Orientation="Horizontal" Spacing="8" Margin="7,0,0,24">
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="9,0,0,23">
           <Image Source="/Assets/vellocet-logo.png" Width="28" Height="28" />
-          <TextBlock Text="Vellocet Central" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <TextBlock Text="Vellocet Central" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
         </StackPanel>
         <ListBox x:Name="Navigation" Grid.Row="1" Classes="navigation" AutomationProperties.Name="Library">
           <ListBoxItem AutomationProperties.Name="Apps">
-            <StackPanel Orientation="Horizontal" Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="13">
               <Path Classes="toolIcon" Data="M2 2h8v8H2z M14 2h8v8h-8z M2 14h8v8H2z M14 14h8v8h-8z" />
               <TextBlock Text="Apps" />
             </StackPanel>
           </ListBoxItem>
           <ListBoxItem AutomationProperties.Name="Extensions">
-            <StackPanel Orientation="Horizontal" Spacing="10">
+            <StackPanel Orientation="Horizontal" Spacing="13">
               <Path Classes="toolIcon" Data="M12 2 22 7.5v9L12 22 2 16.5v-9z M2 7.5 12 13l10-5.5M12 13v9M7 5l10 5.5" />
               <TextBlock Text="Extensions" />
             </StackPanel>
           </ListBoxItem>
           <ListBoxItem>
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="13">
               <Path Classes="toolIcon" Data="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
               <TextBlock Grid.Column="1" Text="Updates" />
               <Border Grid.Column="2" x:Name="UpdateBadge" Background="{DynamicResource Vellocet.Action.Primary.Background}"
@@ -140,132 +270,192 @@
             </Grid>
           </ListBoxItem>
         </ListBox>
-        <Border x:Name="ActiveInstall" Grid.Row="2" x:DataType="views:LibraryItem" IsVisible="{Binding Busy, FallbackValue=False}"
-                Classes="section" Padding="6" Margin="0,0,0,8" Background="{DynamicResource Vellocet.Surface.Raised}">
-          <Grid ColumnDefinitions="*,28" RowDefinitions="Auto,Auto" RowSpacing="4">
-            <Button Classes="quiet nav" Padding="3,4" Click="ActiveInstallClicked" ToolTip.Tip="{Binding Name}">
-              <StackPanel Spacing="3">
-                <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding Status}" Classes="muted" FontSize="11" TextWrapping="Wrap" />
-              </StackPanel>
-            </Button>
-            <Button Grid.Column="1" Classes="quiet" Padding="5" MinHeight="28" Click="CancelClicked"
-                    ToolTip.Tip="Cancel" AutomationProperties.Name="{Binding Name, StringFormat='Cancel {0}'}">
-              <Path Classes="toolIcon" Data="{StaticResource IconClose}" MaxWidth="12" />
-            </Button>
-            <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="4,0,4,4" Height="4" MinWidth="0" Value="{Binding Percent}"
-                         IsIndeterminate="{Binding Indeterminate}" Foreground="{DynamicResource Vellocet.Text.Primary}" />
-          </Grid>
-        </Border>
-        <Button x:Name="AccountNavigation" Classes="quiet nav" Grid.Row="3" Click="AccountPageClicked">
-          <StackPanel Orientation="Horizontal" Spacing="10">
+        <ContentControl x:Name="ActiveInstall" Grid.Row="2" Margin="0,0,0,12">
+          <ContentControl.Transitions>
+            <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.15" /></Transitions>
+          </ContentControl.Transitions>
+          <ContentControl.ContentTemplate>
+            <DataTemplate x:DataType="views:LibraryItem">
+              <Button Classes="quiet nav" HorizontalContentAlignment="Stretch" Padding="6,9"
+                      Click="ActiveInstallClicked" AutomationProperties.Name="{Binding Name, StringFormat='Show {0} in Updates'}">
+                <StackPanel Spacing="11">
+                  <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="8">
+                    <ContentControl Height="24" Content="{Binding}" ContentTemplate="{StaticResource ProductIcon}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" />
+                    <Path Grid.Column="2" Classes="toolIcon" Data="{StaticResource Chevron}" MaxHeight="11" Stroke="{DynamicResource Vellocet.Text.Muted}" />
+                  </Grid>
+                  <StackPanel Spacing="7">
+                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Progress}" IsVisible="{Binding Busy}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                      <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="12" AutomationProperties.LiveSetting="Polite" />
+                      <TextBlock Grid.Column="1" Text="{Binding PercentLabel}" FontSize="12" />
+                    </Grid>
+                  </StackPanel>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+        <Button x:Name="AccountNavigation" Classes="quiet nav" Grid.Row="3" Click="AccountPageClicked"
+                HorizontalContentAlignment="Stretch" Padding="12,9">
+          <Grid ColumnDefinitions="18,*,Auto" ColumnSpacing="10">
             <Path Classes="toolIcon" Data="{StaticResource AccountIcon}" />
-            <StackPanel>
+            <StackPanel Grid.Column="1" Spacing="3">
               <TextBlock Text="Account" />
-              <TextBlock x:Name="SessionState" Classes="location" />
+              <TextBlock x:Name="SessionState" Classes="location" FontSize="12" />
             </StackPanel>
-          </StackPanel>
+            <Path Grid.Column="2" Classes="toolIcon" Data="{StaticResource Chevron}" MaxHeight="11" Stroke="{DynamicResource Vellocet.Text.Muted}" />
+          </Grid>
         </Button>
       </Grid>
     </Border>
-    <ScrollViewer x:Name="PageScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="26,24" Spacing="16">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock x:Name="PageTitle" Classes="display" AutomationProperties.HeadingLevel="1" />
-          <Button Grid.Column="1" x:Name="OpenProject" Classes="quiet" Click="ProjectClicked">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Path Classes="toolIcon" Data="{StaticResource IconFolder}" />
-              <TextBlock Text="Open project…" />
-            </StackPanel>
-          </Button>
-          <Button Grid.Column="1" x:Name="CheckUpdates" Content="Check for updates" Classes="quiet" />
-        </Grid>
-        <TextBlock x:Name="LibraryStatus" Classes="muted" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
-        <ItemsControl x:Name="Apps" ItemTemplate="{StaticResource AppCard}" Margin="-6">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-        </ItemsControl>
-        <StackPanel x:Name="RecentPanel" Spacing="8" Margin="0,6,0,0">
-          <TextBlock Text="Recent projects" FontSize="18" FontWeight="SemiBold" />
-          <TextBlock x:Name="NoProjects" Classes="muted" Text="Open a Vertex map or Stereoform project to see it here." TextWrapping="Wrap" />
-          <ItemsControl x:Name="RecentProjects">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="views:RecentProject">
-                <Grid ColumnDefinitions="*,Auto">
-                  <Button Classes="nav quiet" HorizontalContentAlignment="Stretch" Padding="8" Click="ProjectClicked" ToolTip.Tip="{Binding Path}">
-                    <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="12">
-                      <Image Source="{Binding App.Icon}" Height="28" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                      <TextBlock Grid.Column="2" Text="{Binding App.Name}" Classes="muted" VerticalAlignment="Center" />
-                    </Grid>
-                  </Button>
-                  <Button Grid.Column="1" Classes="quiet" Content="⋯" AutomationProperties.Name="Project options">
-                    <Button.Flyout>
-                      <MenuFlyout>
-                        <MenuItem Header="Locate…" Click="ProjectClicked" />
-                        <MenuItem Header="Remove from recent" Click="ForgetClicked" />
-                      </MenuFlyout>
-                    </Button.Flyout>
-                  </Button>
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-        <ItemsControl x:Name="PackageList" ItemTemplate="{StaticResource PackageRow}" />
-        <TextBlock x:Name="EmptyLibrary" Classes="muted" TextWrapping="Wrap" />
-        <StackPanel x:Name="CompletedPanel" Spacing="8">
-          <TextBlock Text="Recently updated" Classes="sectionHeading" />
-          <ItemsControl x:Name="Completed" ItemTemplate="{StaticResource PackageRow}" />
-        </StackPanel>
-        <StackPanel x:Name="AccountPanel" Spacing="24">
-          <Border Classes="section">
-            <Grid ColumnDefinitions="40,*" ColumnSpacing="14">
-              <Border Height="40" CornerRadius="20" Background="{DynamicResource Vellocet.Surface.Raised}" VerticalAlignment="Top">
-                <Path Classes="toolIcon" Data="{StaticResource AccountIcon}" />
-              </Border>
-              <StackPanel Grid.Column="1" Spacing="12">
-                <StackPanel Spacing="4">
-                  <TextBlock Text="Vellocet account" Classes="sectionHeading" />
-                  <TextBlock x:Name="AccountEmail" Classes="muted" TextWrapping="Wrap" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Content="Manage account ↗" Classes="launchAction outline" Click="AccountClicked" />
-                  <Button x:Name="SessionAction" Classes="launchAction" Click="SessionClicked" />
-                </StackPanel>
-                <TextBlock x:Name="StorageWarning" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <ui:WorkspaceHeader Grid.ColumnSpan="2" Height="34" Margin="0" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+    <ScrollViewer x:Name="PageScroll" Grid.Row="1" Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+      <Grid Margin="26,6,26,20" MaxWidth="1080" RowDefinitions="Auto,*" RowSpacing="20">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock x:Name="PageTitle" Classes="display" FontSize="30" FontWeight="Bold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="1" />
+            <Button Grid.Column="1" x:Name="OpenProject" Classes="quiet" Click="ProjectClicked">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="toolIcon" Data="{StaticResource IconFolder}" />
+                <TextBlock Text="Open project…" />
               </StackPanel>
-            </Grid>
-          </Border>
-          <StackPanel x:Name="Activation" Spacing="12">
-            <TextBlock Text="Licenses" FontSize="18" FontWeight="SemiBold" AutomationProperties.HeadingLevel="2" />
-            <TextBlock x:Name="LicenseState" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <ItemsControl x:Name="Licenses">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </Button>
+            <Button Grid.Column="1" x:Name="CheckUpdates" Classes="quiet">
+              <StackPanel Classes="buttonLabel">
+                <Path Classes="toolIcon buttonIcon" Data="{StaticResource IconRefresh}" />
+                <TextBlock x:Name="RefreshLabel" Text="Check for updates" />
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="1" x:Name="ManageAccount" Classes="quiet" Click="AccountClicked">
+              <StackPanel Classes="buttonLabel">
+                <TextBlock Text="Manage account" />
+                <Path Classes="toolIcon" MaxWidth="13" Data="M14 3h7v7M21 3 10 14M10 4H4v16h16v-6" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <TextBlock x:Name="LibraryStatus" Classes="muted" TextWrapping="Wrap" IsVisible="False" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Spacing="16">
+          <ItemsControl x:Name="Apps" ItemTemplate="{StaticResource AppCard}" Margin="-9" />
+          <StackPanel x:Name="RecentPanel" Spacing="10" Margin="0,20,0,0">
+            <TextBlock Text="Recent projects" Classes="sectionHeading" />
+            <TextBlock x:Name="NoProjects" Classes="muted" Text="Open a Vertex map or Stereoform project to see it here." TextWrapping="Wrap" />
+            <ItemsControl x:Name="RecentProjects">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="views:ActiveLicense">
-                  <Border Classes="section" Padding="16,12">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                      <Image Width="32" Height="32" Source="{Binding Icon}" />
-                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Path Classes="toolIcon" Data="{StaticResource IconCheck}" MaxWidth="12" />
-                        <TextBlock Text="Active" Classes="muted" />
-                      </StackPanel>
-                    </Grid>
-                  </Border>
+                <DataTemplate x:DataType="views:RecentProject">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <Button Classes="nav quiet" HorizontalContentAlignment="Stretch" Padding="8,6" Click="ProjectClicked" ToolTip.Tip="{Binding Path}">
+                      <Grid ColumnDefinitions="24,3*,5*" ColumnSpacing="14">
+                        <Image Source="{Binding App.Icon}" Width="24" Height="24" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2" Text="{Binding App.Name}" Classes="muted" VerticalAlignment="Center" />
+                      </Grid>
+                    </Button>
+                    <Button Grid.Column="1" Classes="quiet" Width="34" Padding="8" AutomationProperties.Name="Project options">
+                      <Path Classes="toolIcon" Data="{StaticResource IconMore}" />
+                      <Button.Flyout>
+                        <MenuFlyout>
+                          <MenuItem Header="Locate…" Click="ProjectClicked" />
+                          <MenuItem Header="Remove from recent" Click="ForgetClicked" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
+                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button x:Name="ActivateLicense" Classes="launchAction outline" HorizontalAlignment="Left"
-                    AutomationProperties.Name="Activate license" Click="LicenseClicked">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Path Classes="toolIcon" Data="{StaticResource IconAdd}" Width="13" Height="13" />
-                <TextBlock Text="Activate license…" />
-              </StackPanel>
-            </Button>
+          </StackPanel>
+          <StackPanel x:Name="ExtensionHeader" Orientation="Horizontal" Spacing="14" Margin="4,19,0,0">
+            <Image x:Name="ExtensionLogo" Width="36" Height="36" />
+            <TextBlock Text="Vertex" Classes="heading" VerticalAlignment="Center" />
+          </StackPanel>
+          <ContentControl x:Name="Operation" ContentTemplate="{StaticResource DetailedOperation}" />
+          <TextBlock x:Name="AvailableTitle" Classes="sectionHeading" />
+          <ItemsControl x:Name="PackageList" Margin="4,0,0,0" ItemTemplate="{StaticResource PackageRow}" />
+          <TextBlock x:Name="EmptyLibrary" Classes="emptyState" TextWrapping="Wrap" />
+          <StackPanel x:Name="CompletedPanel" Spacing="8">
+            <TextBlock Text="Recently updated" Classes="sectionHeading" />
+            <ItemsControl x:Name="Completed" ItemTemplate="{StaticResource PackageRow}" />
           </StackPanel>
         </StackPanel>
-      </StackPanel>
+        <Grid x:Name="AccountPanel" Grid.Row="1" RowDefinitions="*,Auto">
+          <StackPanel x:Name="Profile" Spacing="30" Margin="0,13,0,0">
+            <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="16">
+              <Border Height="64" CornerRadius="32" Background="{DynamicResource Vellocet.Surface.Raised}" VerticalAlignment="Center">
+                <Path Classes="toolIcon" MaxWidth="24" MaxHeight="24" Data="{StaticResource AccountIcon}" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
+                <TextBlock Text="Signed in as" Classes="muted" />
+                <TextBlock x:Name="AccountEmail" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </StackPanel>
+              <Button Grid.Column="2" x:Name="SessionAction" Classes="quiet" Click="SessionClicked" VerticalAlignment="Center">
+                <StackPanel Classes="buttonLabel">
+                  <Path Classes="toolIcon buttonIcon" Data="M11 4H4v16h7M10 12h12m-5-5 5 5-5 5" />
+                  <TextBlock Text="Sign out" />
+                </StackPanel>
+              </Button>
+            </Grid>
+            <StackPanel x:Name="Activation" Spacing="16">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Licenses" Classes="heading" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
+                <Button Grid.Column="1" x:Name="ActivateLicense" Classes="launchAction" MinHeight="32" Click="LicenseClicked">
+                  <StackPanel Classes="buttonLabel">
+                    <Path Classes="toolIcon" Data="{StaticResource IconAdd}" MaxWidth="13" />
+                    <TextBlock Text="Activate license…" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <TextBlock x:Name="LicenseState" Classes="muted" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              <ItemsControl x:Name="Licenses">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="views:ActiveLicense">
+                    <Grid ColumnDefinitions="44,*,Auto" ColumnSpacing="14" MinHeight="80">
+                      <Panel Width="44" Height="44">
+                        <Path Classes="toolIcon" Data="{StaticResource IconGroup}" IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <Image Source="{Binding Icon}" />
+                      </Panel>
+                      <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <StackPanel Grid.Column="2" Classes="buttonLabel">
+                        <Path Classes="toolIcon" Data="{StaticResource IconCheck}" MaxWidth="13" />
+                        <TextBlock Text="Active" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+          <StackPanel x:Name="SignedOut" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,16,0,0">
+            <Panel Height="92" IsHitTestVisible="False">
+              <Ellipse Classes="ring" Width="456" Height="456" Opacity="0.018" />
+              <Ellipse Classes="ring" Width="364" Height="364" Opacity="0.025" />
+              <Ellipse Classes="ring" Width="272" Height="272" Opacity="0.035" />
+              <Ellipse Classes="ring" Width="180" Height="180" Opacity="0.048" />
+              <Image Source="/Assets/vellocet-logo.png" Width="116" Height="116" Margin="-12,-12,0,0">
+                <Image.OpacityMask>
+                  <RadialGradientBrush Center="55%,55%" GradientOrigin="55%,55%">
+                    <GradientStop Offset="0.71" Color="Black" />
+                    <GradientStop Offset="0.85" Color="Transparent" />
+                  </RadialGradientBrush>
+                </Image.OpacityMask>
+              </Image>
+            </Panel>
+            <TextBlock Text="Sign in to Vellocet" Classes="heading" FontSize="25" HorizontalAlignment="Center" Margin="0,14,0,10" />
+            <TextBlock Text="View your licenses and activate new ones." Classes="muted" FontSize="14" HorizontalAlignment="Center" />
+            <Button x:Name="SignIn" Classes="primary" HorizontalAlignment="Center" Margin="0,24,0,12"
+                    Padding="28,10" MinWidth="138" Click="SessionClicked">
+              <StackPanel Classes="buttonLabel" Spacing="9">
+                <TextBlock Text="Sign in" />
+                <Path Classes="toolIcon" Data="M3 12h18m-7-7 7 7-7 7" MaxWidth="15" />
+              </StackPanel>
+            </Button>
+            <TextBlock x:Name="SignInCaption" Classes="muted" FontSize="12" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+          <TextBlock Grid.Row="1" x:Name="StorageWarning" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+      </Grid>
     </ScrollViewer>
   </Grid>
 </Window>
