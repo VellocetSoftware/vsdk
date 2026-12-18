@@ -47,6 +47,9 @@ internal sealed record LibraryPackage(
         _ => throw new InvalidDataException("The package has no supported application."),
     });
 
+    internal bool HasWrapper => Id == "stereoform" && Runtime == "win-x64";
+    internal string AppExecutable => HasWrapper ? Path.GetFileName(EntryPoint) : EntryPoint;
+
     internal bool IsNewerThan(LibraryPackage installed)
     {
         if (Sha256 == installed.Sha256) return false;
@@ -64,7 +67,7 @@ internal sealed record GameBuildChoice(string Product, string Build)
         (Product == "grimwar-playtest" ? "Grimwar Playtest · " : Product == "grimwar" ? "Grimwar · " : "") + "Build " + Build;
 }
 
-internal sealed class PackageLibrary
+internal sealed partial class PackageLibrary
 {
     private const string ReceiptName = "package.json";
     private const string CurrentName = "current.json";
@@ -78,7 +81,13 @@ internal sealed class PackageLibrary
         (OperatingSystem.IsMacOS() ? "osx-" : OperatingSystem.IsWindows() ? "win-" : "linux-") +
         RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-    internal PackageLibrary(string root) => _root = root;
+    internal PackageLibrary(string root, string apps, string plugins, string? shortcuts)
+    {
+        _root = root;
+        _apps = apps;
+        _plugins = plugins;
+        _shortcuts = shortcuts;
+    }
 
     private static readonly HttpClient CatalogClient = new(new HttpClientHandler { AllowAutoRedirect = false })
     {
@@ -166,7 +175,7 @@ internal sealed class PackageLibrary
 
     private static bool CatalogError(Exception error) => error is JsonException or IOException or InvalidDataException or ArgumentException;
 
-    private bool ApplyCatalog(string json)
+    internal bool ApplyCatalog(string json)
     {
         var catalog = JsonSerializer.Deserialize<PackageCatalog>(json, Json);
         if (catalog is not { FormatVersion: 1, Packages: not null } || catalog.Packages.Any(p => p == null)) return false;
@@ -193,13 +202,18 @@ internal sealed class PackageLibrary
     internal LibraryPackage[] Available { get; private set; } = [];
 
     internal IEnumerable<LibraryPackage> Installed => Directory.Exists(_root)
-        ? Directory.EnumerateDirectories(_root).Select(path => ReadInstalled(Path.Combine(path, CurrentName)))
+        ? Directory.EnumerateDirectories(_root).Select(ReadInstalled)
             .OfType<LibraryPackage>()
         : [];
 
     internal string? InstalledEntry(LibraryPackage? package)
     {
         if (package is null) return null;
+        if (package.IsSoftware && AppReceipt(AppDirectory(package.Id), package.Id) is { } installed)
+        {
+            var app = AppDirectory(package.Id);
+            return installed.Sha256 == package.Sha256 && HasAppFiles(package, app) ? Path.Combine(app, package.AppExecutable) : null;
+        }
         var files = Path.Combine(VersionDirectory(package), "files");
         return HasRequiredFiles(package, files) ? Path.Combine(files, package.EntryPoint) : null;
     }
@@ -219,7 +233,7 @@ internal sealed class PackageLibrary
     {
         if (!CentralUpdateProtocol.IsSoftware(id) || !Path.IsPathFullyQualified(applicationDirectory)) return false;
 
-        var installed = ReadInstalled(Path.Combine(_root, id, CurrentName));
+        var installed = ReadInstalled(Path.Combine(_root, id));
         var current = InstalledEntry(installed);
         var release = Available.FirstOrDefault(package => package.Id == id);
         if (installed?.Id != id || current == null || release == null || !release.IsNewerThan(installed)) return false;
@@ -229,7 +243,7 @@ internal sealed class PackageLibrary
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    internal async Task InstallAsync(LibraryPackage package, string? source, IProgress<InstallProgress> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
+    internal async Task<string?> InstallAsync(LibraryPackage package, string? source, IProgress<InstallProgress> progress, CancellationToken cancellation, Uri? authorizedDownload = null)
     {
         if (!Available.Contains(package)) throw new InvalidDataException($"{package.Name} is unavailable for this computer.");
         if (source is null && package.Access != PackageAccess.Public && authorizedDownload is null)
@@ -237,16 +251,18 @@ internal sealed class PackageLibrary
 
         var root = Path.Combine(_root, package.Id);
         Directory.CreateDirectory(root);
+        RequireDirectory(root);
         using var installLock = LockInstallation(root);
-        if (package.IsSoftware && ReadInstalled(Path.Combine(root, CurrentName)) is { } active)
+        if (package.IsSoftware)
         {
-            if (active.Sha256 == package.Sha256 && active.Version == package.Version)
+            var warning = MaintainApp(root);
+            if (ReadInstalled(root) is { } active)
             {
-                PruneSoftware(root, active);
-                return;
+                if (active.Sha256 == package.Sha256 && active.Version == package.Version) return warning;
+                if (!package.IsNewerThan(active))
+                    throw new InvalidOperationException("This release cannot replace the installed " + active.Name + ".");
+                RequireClosed(active);
             }
-            if (active.Sha256 != package.Sha256 && !package.IsNewerThan(active))
-                throw new InvalidOperationException("This release cannot replace the installed " + active.Name + ".");
         }
 
         var version = VersionDirectory(package);
@@ -255,7 +271,7 @@ internal sealed class PackageLibrary
 
         try
         {
-            if (InstalledEntry(package) is null)
+            if (package.IsSoftware || InstalledEntry(package) is null)
             {
                 var zip = Path.Combine(staging, "download.zip");
                 if (source is null)
@@ -275,6 +291,18 @@ internal sealed class PackageLibrary
                 var candidate = Path.Combine(staging, "candidate");
                 var files = Path.Combine(candidate, "files");
                 await Task.Run(() => Extract(package, zip, files, progress, cancellation), cancellation).ConfigureAwait(false);
+                if (package.IsSoftware)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    progress.Report(new InstallProgress("Installing"));
+                    ActivateApp(root, package, Payload(package, files));
+                    try { return MaintainApp(root); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+                    {
+                        // Activation committed. Maintenance will retry cleanup on the next refresh.
+                        return error.Message;
+                    }
+                }
                 File.WriteAllText(Path.Combine(candidate, ReceiptName), JsonSerializer.Serialize(package, Json));
                 cancellation.ThrowIfCancellationRequested();
                 if (Directory.Exists(version)) Directory.Move(version, Path.Combine(staging, "incomplete-version"));
@@ -286,7 +314,7 @@ internal sealed class PackageLibrary
             var receipt = Path.Combine(staging, CurrentName);
             File.WriteAllText(receipt, JsonSerializer.Serialize(package, Json));
             File.Move(receipt, Path.Combine(root, CurrentName), overwrite: true);
-            if (package.IsSoftware) PruneSoftware(root, package);
+            return LinkExtension(root, package);
         }
         finally
         {
@@ -294,31 +322,6 @@ internal sealed class PackageLibrary
             catch (IOException) { /* The staging directory is never treated as installed. */ }
             catch (UnauthorizedAccessException) { }
         }
-    }
-
-    internal void PruneSoftware()
-    {
-        try
-        {
-            if (!Directory.Exists(_root)) return;
-            foreach (var root in Directory.EnumerateDirectories(_root))
-            {
-                var id = Path.GetFileName(root);
-                if (!CentralUpdateProtocol.IsSoftware(id)) continue;
-                try
-                {
-                    if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) continue;
-                    using var installLock = LockInstallation(root);
-                    if (ReadInstalled(Path.Combine(root, CurrentName)) is { } active && active.Id == id)
-                        PruneSoftware(root, active);
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    // Another instance may be updating this app. Retry on the next refresh.
-                }
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     private static FileStream LockInstallation(string root) =>
@@ -332,22 +335,28 @@ internal sealed class PackageLibrary
             throw new IOException("The installation folder is a link.");
 
         using var installLock = LockInstallation(root);
+        if (package.IsSoftware)
+        {
+            RemoveApp(root, package);
+            return;
+        }
         var current = Path.Combine(root, CurrentName);
         var versions = ManagedVersions(root, package).ToArray();
-        if (ReadInstalled(current) != package || !versions.Any(entry => entry.Package.Sha256 == package.Sha256))
+        if (ReadInstalled(root) != package || !versions.Any(entry => entry.Sha256 == package.Sha256))
             throw new IOException("The installation changed. Refresh the library and try again.");
 
-        var app = package.IsSoftware ? package : Installed.FirstOrDefault(p => p.IsVertex);
+        var app = Installed.FirstOrDefault(p => p.IsVertex);
         if (app != null && (RunningSoftware(app) is not { } running || running.Count != 0))
             throw new InvalidOperationException($"Close {app.Name} and try again.");
 
+        LinkExtension(root, package, remove: true);
         // Keep the active version usable if removing a retained version fails.
-        foreach (var (version, _) in versions.OrderBy(entry => entry.Package.Sha256 == package.Sha256))
+        foreach (var version in versions.OrderBy(entry => entry.Sha256 == package.Sha256))
             RemoveVersion(version);
         File.Delete(current);
     }
 
-    private static IEnumerable<(LibraryPackage Package, DateTime InstalledAt)> ManagedVersions(string root, LibraryPackage active)
+    private static IEnumerable<LibraryPackage> ManagedVersions(string root, LibraryPackage active)
     {
         foreach (var directory in new DirectoryInfo(root).EnumerateDirectories())
         {
@@ -356,7 +365,7 @@ internal sealed class PackageLibrary
             var receipt = Path.Combine(directory.FullName, ReceiptName);
             var package = ReadPackage(receipt, validate: true);
             if (package?.Id == active.Id && package.Runtime == active.Runtime && package.Sha256 == directory.Name)
-                yield return (package, File.GetLastWriteTimeUtc(receipt));
+                yield return package;
         }
     }
 
@@ -371,44 +380,9 @@ internal sealed class PackageLibrary
             Directory.Delete(files, recursive: true);
         }
         File.Delete(Path.Combine(directory, ReceiptName));
+        if (OperatingSystem.IsMacOS()) File.Delete(Path.Combine(directory, ".DS_Store"));
         if (!Directory.EnumerateFileSystemEntries(directory).Any()) Directory.Delete(directory);
     }
-
-    private void PruneSoftware(string root, LibraryPackage active)
-    {
-        try
-        {
-            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0) return;
-            var older = ManagedVersions(root, active).Where(entry =>
-                !string.Equals(entry.Package.Sha256, active.Sha256, StringComparison.OrdinalIgnoreCase) &&
-                SoftwareOrder(entry.Package).CompareTo(SoftwareOrder(active)) <= 0).ToArray();
-            var previous = older.OrderByDescending(entry => SoftwareOrder(entry.Package))
-                .ThenByDescending(entry => entry.InstalledAt).Select(entry => entry.Package)
-                .FirstOrDefault(package => InstalledEntry(package) != null);
-            var obsolete = older.Where(entry => entry.Package != previous).ToArray();
-            if (obsolete.Length == 0 || RunningSoftware(active) is not { } running) return;
-
-            foreach (var (package, _) in obsolete)
-            {
-                // The process path can resolve a link in the packages root or use different separators.
-                var tail = Path.DirectorySeparatorChar + Path.Combine(package.Id, package.Sha256, "files", package.EntryPoint)
-                    .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-                if (running.Any(path => path.EndsWith(tail, StringComparison.OrdinalIgnoreCase))) continue;
-                try
-                {
-                    RemoveVersion(package);
-                }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-                {
-                    // Keep the receipt if any package files could not be removed so cleanup can retry.
-                }
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception) { }
-    }
-
-    private static (long Order, long ReleasedAt) SoftwareOrder(LibraryPackage package) =>
-        (package.IsVertex ? package.ReleaseOrder.GetValueOrDefault() : 0, package.ReleasedAt.GetValueOrDefault());
 
     private static List<string>? RunningSoftware(LibraryPackage package)
     {
@@ -516,19 +490,21 @@ internal sealed class PackageLibrary
             throw new InvalidDataException($"The archive is missing files required by {package.Name}.");
     }
 
-    private static bool HasRequiredFiles(LibraryPackage package, string files) =>
-        File.Exists(Path.Combine(files, package.EntryPoint)) &&
-        (package.Id != "synthmesc" || package.Runtime == "win-x64" ||
-            File.Exists(Path.Combine(files, "Synthmesc.vst3/Contents/MacOS/Synthmesc"))) &&
-        (package.IsSoftware || Directory.Exists(Path.Combine(files, "Compiler")) &&
-            File.Exists(Path.Combine(files, "Compiler.inputs.json")));
+    private static bool HasRequiredFiles(LibraryPackage package, string files) => package.IsSoftware
+        ? HasAppFiles(package, Payload(package, files))
+        : File.Exists(Path.Combine(files, package.EntryPoint)) && Directory.Exists(Path.Combine(files, "Compiler")) &&
+            File.Exists(Path.Combine(files, "Compiler.inputs.json"));
 
     private string VersionDirectory(LibraryPackage package) => Path.Combine(_root, package.Id, package.Sha256);
 
-    private LibraryPackage? ReadInstalled(string path)
+    private LibraryPackage? ReadInstalled(string root)
     {
-        var package = ReadPackage(path, validate: true);
-        return package?.Runtime == Runtime && InstalledEntry(package) != null ? package : null;
+        var id = Path.GetFileName(root);
+        if (CentralUpdateProtocol.IsSoftware(id) && AppReceipt(AppDirectory(id), id) is { } app)
+            return HasAppFiles(app, AppDirectory(id)) ? app : null;
+
+        var package = ReadPackage(Path.Combine(root, CurrentName), validate: true);
+        return package?.Id == id && package.Runtime == Runtime && InstalledEntry(package) != null ? package : null;
     }
 
     private static LibraryPackage? ReadPackage(string path, bool validate = false)

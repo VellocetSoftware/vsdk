@@ -25,13 +25,30 @@ The Grimwar and ANEURISM IV
 SDKs each require Steam ownership of the corresponding game. The Grimwar
 Playtest SDK checks playtest ownership separately. Installed apps can open offline.
 
-On Mac, open Synthmesc directly or use **Show in Finder** to locate its VST3.
-On Windows, choose **Show VST3**. After each install or update, copy the entire
-`Synthmesc.vst3` folder to the appropriate location and rescan plug-ins in your
-audio workstation. Central manages only its downloaded copy.
+## Installation folders
 
-- macOS uses `~/Library/Audio/Plug-Ins/VST3/`.
-- Windows uses `C:\Program Files\Common Files\VST3`.
+Open Central to migrate installed apps automatically. Close any running apps
+and audio workstations first. On macOS, find your apps in
+`~/Applications/Vellocet`. Central keeps their files in
+`~/Library/Application Support/Vellocet/Central/Apps`. On Windows, apps live in
+`%LOCALAPPDATA%\Programs\Vellocet`. Each app keeps the same path across updates.
+Keep projects and presets outside these folders.
+
+Central registers Synthmesc for your user account. Rescan plug-ins in your
+audio workstation after installation. Choose **Show VST3** to find the plug-in.
+
+- macOS uses `~/Library/Audio/Plug-Ins/VST3/Synthmesc.vst3`.
+- Windows uses `%LOCALAPPDATA%\Programs\Common\VST3\Synthmesc.vst3`.
+
+If you installed another copy manually, check which version your workstation
+loads. Central leaves manual copies alone. To replace a manual copy in the
+user folder, move it aside and choose **Check for updates**. Hosts restricted
+to system-wide VST3 folders may still require a separate manual install.
+
+Central keeps a link at each app’s former active path so existing shortcuts
+continue to work. Use **Show in Finder** or **Show in Explorer** for new
+shortcuts. The Extensions folder links to the selected SDKs. Central retains
+versioned SDK files in Packages because existing maps refer to them directly.
 
 In **Extensions**, choose **Manage SDK** beside a game to configure its engine
 and installed game location. Completing setup prepares the writable compiler
@@ -103,6 +120,7 @@ use the same source format and SDK validator as their standalone equivalents.
 
 ```sh
 dotnet build Vellocet.Central.slnx -c Release
+dotnet run --project tests/InstallationChecks -c Release
 python3 -m unittest discover -s scripts -p 'test_*.py'
 dotnet run --project src/Vellocet.Central -c Release -- --sdk /path/to/Game.vxsdk
 # Check distribution files without opening a window:

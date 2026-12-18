@@ -16,6 +16,7 @@ internal sealed class LauncherPaths
         }
         else Manifests = [Path.GetFullPath(sdk)];
 
+        if (sdk != null) Manifests = Manifests.Select(packages.ResolveManifest).ToArray();
         var extension = Manifests.Length == 1 ? packages.ExtensionFor(Manifests[0]) : null;
         var active = packages.VertexExecutable(null);
         var matching = packages.VertexExecutable(extension);

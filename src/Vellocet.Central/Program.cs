@@ -11,7 +11,7 @@ internal static class Program
     private static string? _sdk, _vertex;
     internal static string? Map { get; private set; }
     internal static bool ShowSetup { get; private set; }
-    internal static PackageLibrary Library { get; } = new(CentralUpdateProtocol.PackagesRoot);
+    internal static PackageLibrary Library { get; } = PackageLibrary.ForCurrentUser();
 
     internal static LauncherService Service(string? manifest = null) =>
         new(new LauncherPaths(manifest ?? _sdk, _vertex, Library));

@@ -73,6 +73,7 @@ internal sealed record LibraryItem(
     public bool AlsoOpen => CanInstall && CanOpen && !Busy;
     public bool PrimaryAction => !IsExtension || CanInstall;
     public bool Current => CanOpen && !CanInstall && Releases.Length != 0;
+    public bool CanRevealPlugin => Id == "synthmesc" && CanOpen && !PluginOnly;
     public bool PluginOnly => Id == "synthmesc" && OperatingSystem.IsWindows();
     public string OpenLabel => PluginOnly ? "Show VST3" : "Open";
     public string OpenName => PluginOnly ? "Show Synthmesc VST3 in Explorer" : "Open " + Name;
@@ -81,9 +82,15 @@ internal sealed record LibraryItem(
     public bool UsesFallbackIcon => Icon == null;
     private string? Version => Installed?.Version ?? Release?.Version;
     public string? DisplayVersion => Version is { Length: 40 } id && id.All(char.IsAsciiHexDigit) ? null : Version;
-    public string? VersionInfo => HasUpdate
-        ? $"Installed  {Version}\nAvailable  {Release!.Version}"
-        : Version;
+    private static string? ReleaseLabel(LibraryPackage? package) =>
+        package?.Version is { Length: 40 } id && id.All(char.IsAsciiHexDigit)
+            ? package.ReleasedAt is > 0 and <= 253402300799
+                ? DateTimeOffset.FromUnixTimeSeconds(package.ReleasedAt.Value).ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture)
+                : null
+            : package?.Version;
+    public string? VersionInfo => HasUpdate && ReleaseLabel(Installed) is { } installed && ReleaseLabel(Release) is { } available
+        ? $"Installed  {installed}\nAvailable  {available}"
+        : ReleaseLabel(Installed ?? Release);
     public string ActionLabel => (CanInstall, CanOpen) switch
     {
         (true, _) when Failed => "Retry",
@@ -153,7 +160,7 @@ internal sealed record LibraryItem(
     {
         "vertex" => "Map and game content editor",
         "stereoform" => "Game audio authoring",
-        "synthmesc" => PluginOnly ? "Polyphonic synthesizer · VST3" : "Polyphonic synthesizer · App and VST3",
+        "synthmesc" => "Polyphonic synthesizer",
         _ when Target != null && (CanOpen || CanInstall) => Target.ToString(),
         _ when IsExtension && !CanOpen && !CanInstall => "No compatible build available",
         _ when CanChooseBuild => "Automatic build",
@@ -244,19 +251,16 @@ public partial class LibraryWindow : Window
         RefreshLabel.Text = "Checking…";
         try
         {
-            await Task.Run(Program.Library.PruneSoftware);
+            var notice = await Task.Run(Program.Library.MaintainInstallations);
             if (_closed || _install != null) return;
             var loaded = await Program.Library.RefreshCatalogAsync();
             if (!_closed && _install == null)
             {
                 _offline = !loaded;
-                if (loaded)
-                {
-                    _catalogLoaded = true;
-                    Refresh();
-                    if (sender == CheckUpdates) ShowStatus("Checked for updates.");
-                }
-                else ShowPage();
+                _catalogLoaded |= loaded;
+                Refresh();
+                if (notice != null) ShowStatus(notice);
+                else if (loaded && sender == CheckUpdates) ShowStatus("Checked for updates.");
             }
             _lastCheck = DateTime.UtcNow;
         }
@@ -600,7 +604,7 @@ public partial class LibraryWindow : Window
                 if (!_closed && _install == operation && !operation.IsCancellationRequested)
                     item.ReportTransfer(step, fromFile);
             });
-            await Program.Library.InstallAsync(package, source, progress, operation.Token, download);
+            var notice = await Program.Library.InstallAsync(package, source, progress, operation.Token, download);
             if (_closed) return;
             CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
             _failures.Remove(release.Sha256);
@@ -611,7 +615,8 @@ public partial class LibraryWindow : Window
                 _finished = installed;
                 _ = DismissCompletionAsync(installed);
             }
-            if (Navigation.SelectedIndex == 2 && !EmptyLibrary.IsVisible) ShowStatus(item.Name + (item.HasUpdate ? " updated." : " installed."));
+            if (notice != null) ShowStatus(notice);
+            else if (Navigation.SelectedIndex == 2 && !EmptyLibrary.IsVisible) ShowStatus(item.Name + (item.HasUpdate ? " updated." : " installed."));
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
@@ -692,8 +697,10 @@ public partial class LibraryWindow : Window
     private static string InstallTarget(LibraryItem item)
     {
         var entry = InstalledEntry(item);
-        return item.PluginOnly ? new FileInfo(entry).Directory!.Parent!.Parent!.FullName :
-            LauncherService.ApplicationBundle(entry) ?? entry;
+        if (item.PluginOnly) return Program.Library.PluginLocation;
+        if (item.Installed is { IsSoftware: false } sdk) return Program.Library.ExtensionLocation(sdk, entry);
+        var bundle = LauncherService.ApplicationBundle(entry);
+        return bundle == null ? entry : Program.Library.RevealTarget(bundle);
     }
 
     private static void Reveal(string target)
@@ -709,7 +716,7 @@ public partial class LibraryWindow : Window
         if (sender is not MenuItem { DataContext: LibraryItem item } command) return;
         try
         {
-            var target = InstallTarget(item);
+            var target = command.Tag as string == "plugin" ? Program.Library.PluginLocation : InstallTarget(item);
             if (command.Tag as string == "copy")
             {
                 if (Clipboard == null) throw new InvalidOperationException("Clipboard is unavailable.");
