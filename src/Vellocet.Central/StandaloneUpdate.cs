@@ -10,7 +10,7 @@ using Velopack.Sources;
 
 namespace Vellocet.Central;
 
-internal sealed class StandaloneUpdate(UpdateManager manager, VelopackAsset release)
+internal static class StandaloneUpdate
 {
     internal const string Product = "Vellocet.Central";
 
@@ -20,22 +20,27 @@ internal sealed class StandaloneUpdate(UpdateManager manager, VelopackAsset rele
         return installed.IsInstalled && installed.AppId == Product && installed.CurrentVersion != null;
     }
 
-    internal static async Task<StandaloneUpdate?> PrepareAsync()
+    private static string Pending => Path.Combine(VelopackLocator.Current.PackagesDir!, "central-pending.json");
+
+    internal static async Task PrepareAsync()
     {
         try
         {
-            var installed = new UpdateManager(new SignedSource());
-            if (!installed.IsInstalled || installed.AppId != Product) return null;
+            var source = new SignedSource();
+            var installed = new UpdateManager(source);
+            if (!installed.IsInstalled || installed.AppId != Product) return;
             var update = await installed.CheckForUpdatesAsync().ConfigureAwait(false);
-            if (update == null || update.IsDowngrade) return null;
+            if (update == null || update.IsDowngrade) return;
             await installed.DownloadUpdatesAsync(update).ConfigureAwait(false);
-            return new StandaloneUpdate(installed, update.TargetFullRelease);
+            // Persist the signed feed so an interrupted quit can recover on an offline startup.
+            var staging = Pending + ".tmp";
+            await File.WriteAllBytesAsync(staging, source.Envelope).ConfigureAwait(false);
+            File.Move(staging, Pending, overwrite: true);
         }
         catch (Exception error)
         {
             // Offline starts and failed downloads must leave the installed launcher usable.
             Console.Error.WriteLine($"Central update deferred: {error.Message}");
-            return null;
         }
     }
 
@@ -45,10 +50,17 @@ internal sealed class StandaloneUpdate(UpdateManager manager, VelopackAsset rele
         return input.Length == asset.Size && SHA256.HashData(input).AsSpan().SequenceEqual(Convert.FromHexString(asset.SHA256));
     }
 
-    internal void ApplyOnExit()
+    internal static bool TryApply(string[]? restartArgs = null)
     {
         try
         {
+            if (!File.Exists(Pending)) return false;
+            var envelope = File.ReadAllBytes(Pending);
+            if (restartArgs != null) File.Delete(Pending); // Allow only one restart attempt.
+            var manager = new UpdateManager(new SignedSource());
+            var release = SignedSource.Verify(envelope).Assets.Single();
+            if (!manager.IsInstalled || manager.AppId != Product || release.Version <= manager.CurrentVersion)
+                return false;
             // Velopack can reuse a cached file without checking its digest again.
             var file = Path.Combine(VelopackLocator.Current.PackagesDir!, release.FileName);
             if (!MatchesRelease(file, release))
@@ -56,9 +68,14 @@ internal sealed class StandaloneUpdate(UpdateManager manager, VelopackAsset rele
                 File.Delete(file);
                 throw new InvalidDataException("Cached Central package failed verification.");
             }
-            manager.WaitExitThenApplyUpdates(release, silent: true, restart: false);
+            manager.WaitExitThenApplyUpdates(release, silent: true, restart: restartArgs != null, restartArgs: restartArgs);
+            return true;
         }
-        catch (Exception error) { Console.Error.WriteLine($"Central update deferred: {error.Message}"); }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine($"Central update deferred: {error.Message}");
+            return false;
+        }
     }
 }
 
@@ -70,12 +87,17 @@ internal sealed class SignedSource() : SimpleWebSource("https://vellocet.tor1.di
         MaxResponseContentBufferSize = 64 * 1024, Timeout = TimeSpan.FromSeconds(15)
     };
 
+    internal byte[] Envelope { get; private set; } = [];
+
     public override async Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string channel,
         Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
     {
-        var envelope = await Client.GetByteArrayAsync(new Uri(BaseUri, "latest.json")).ConfigureAwait(false);
-        return Verify(envelope, PackageLibrary.Runtime, Convert.FromBase64String(PublicKey));
+        Envelope = await Client.GetByteArrayAsync(new Uri(BaseUri, "latest.json")).ConfigureAwait(false);
+        return Verify(Envelope);
     }
+
+    internal static VelopackAssetFeed Verify(byte[] envelope) =>
+        Verify(envelope, PackageLibrary.Runtime, Convert.FromBase64String(PublicKey));
 
     internal static VelopackAssetFeed Verify(byte[] envelope, string runtime, byte[] publicKey)
     {

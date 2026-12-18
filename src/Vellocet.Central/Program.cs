@@ -78,12 +78,9 @@ internal static class Program
         CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
 
 #if STANDALONE
-        var update = Task.Run(StandaloneUpdate.PrepareAsync);
+        if (StandaloneUpdate.TryApply(args)) return;
 #endif
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-#if STANDALONE
-        if (update.IsCompletedSuccessfully) update.Result?.ApplyOnExit();
-#endif
     }
 
     public static AppBuilder BuildAvaloniaApp()

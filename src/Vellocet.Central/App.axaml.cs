@@ -53,6 +53,10 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+#if STANDALONE
+            desktop.Exit += (_, _) => StandaloneUpdate.TryApply();
+            _ = Task.Run(StandaloneUpdate.PrepareAsync);
+#endif
             var service = Program.Service();
             desktop.MainWindow = Program.ShowSetup && service.Paths.Manifests.Length == 1 && File.Exists(service.Paths.VertexExecutable) && service.Paths.RequiredVertexVersion == null
                 ? new MainWindow(service) : new LibraryWindow();
