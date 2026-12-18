@@ -135,6 +135,12 @@ Hub locations and lets users choose a different installation.
 
 ## Distribution
 
+[Download Vellocet Central](https://vellocetsoftware.com/en/central/) for Windows x64 or Apple silicon. Run the Windows installer, or unzip the Mac app and move it to Applications before opening it. Windows may warn about an unknown publisher. The Mac app has an ad hoc signature and is not notarized. Steam ownership checks for game SDKs require launching Central through Steam.
+
+Standalone Central checks for updates on startup. It accepts newer releases from the signed feed, downloads in the background and verifies the cached archive before handing it to Velopack on normal exit. Reopen Central to use the update. Failed checks leave Central usable offline. The updater only replaces Central. The library, sign-in and projects remain separate.
+
+On the Mac builder, run `python3 scripts/build-standalone.py 1.0.BUILD` with the numeric TeamCity build ID in place of BUILD. The standalone build excludes Steamworks. The Steam build excludes the self-updater.
+
 Steam delivers Vellocet Central for Windows x64 and Apple silicon. In TeamCity, **Vellocet Central → Update SDK launchers** stages both Steam tools. **Promote staged SDK launchers** assigns the tested build IDs to their Steam branches. The Grimwar tool serves both the retail game and the Playtest. The launch paths are `Launcher/win-x64/Vellocet Central.exe` and `Launcher/osx-arm64/Vellocet Central.app`.
 
 Vertex, Stereoform and Synthmesc each have a **Publish** action under **Tool apps**. Game client releases register their matching extension by Steam build ID. For existing client builds, use **Publish SDK for existing game build** in Vellocet Central. See the [TeamCity release guide](https://github.com/VellocetSoftware/build-infra#operator-entry-points).

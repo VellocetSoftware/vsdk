@@ -7,6 +7,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Velopack" Version="[1.2.161]" />
+    <Compile Include="../../src/Vellocet.Central/StandaloneUpdate.cs" />
     <Compile Include="../../src/Vellocet.Central/PackageLibrary.cs" />
     <Compile Include="../../src/Vellocet.Central/AppInstallation.cs" />
     <Compile Include="../../src/Vellocet.Central/InstalledGameBuilds.cs" />

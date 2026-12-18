@@ -36,7 +36,15 @@
         <SteamworksNativeLibrary Condition="'$(SteamworksPlatform)' == 'macos'">libsteam_api.dylib</SteamworksNativeLibrary>
     </PropertyGroup>
 
-    <ItemGroup>
+    <PropertyGroup Condition="'$(Standalone)' == 'true'">
+        <DefineConstants>$(DefineConstants);STANDALONE</DefineConstants>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(Standalone)' == 'true'">
+        <Compile Remove="SteamPackageAccess.cs" />
+        <PackageReference Include="Velopack" Version="[1.2.161]" />
+    </ItemGroup>
+    <ItemGroup Condition="'$(Standalone)' != 'true'">
+        <Compile Remove="StandaloneUpdate.cs" />
         <Reference Include="Steamworks.NET" HintPath="../../vendor/steamworks/$(SteamworksPlatform)/Steamworks.NET.dll"/>
         <None Include="../../vendor/steamworks/$(SteamworksPlatform)/$(SteamworksNativeLibrary)" Link="$(SteamworksNativeLibrary)"
               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"/>

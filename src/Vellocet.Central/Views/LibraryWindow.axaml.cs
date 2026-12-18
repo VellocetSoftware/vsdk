@@ -593,8 +593,12 @@ public partial class LibraryWindow : Window
             }
             else if (package.Access == PackageAccess.Steam)
             {
+#if STANDALONE
+                throw new InvalidOperationException($"Open Vellocet Central from Steam to install {item.Name}.");
+#else
                 item.Report("Checking Steam access…", busy: true);
                 (package, download) = await SteamPackageAccess.AuthorizeAsync(item.Releases, operation.Token);
+#endif
             }
 
             operation.Token.ThrowIfCancellationRequested();

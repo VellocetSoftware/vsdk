@@ -18,12 +18,21 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+#if STANDALONE
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        if (args is ["--check-standalone"])
+        {
+            Environment.ExitCode = StandaloneUpdate.CheckInstallation() ? 0 : 1;
+            return;
+        }
+#else
         if (args is ["--check-steam-binding"])
         {
             // This call loads the Steam redistributable even on a builder without a Steam session.
             _ = Steamworks.SteamAPI.IsSteamRunning();
             return;
         }
+#endif
 
         if (args is [CentralUpdateProtocol.CheckArgument, ..])
         {
@@ -68,7 +77,13 @@ internal static class Program
         catch (Exception error) { Console.Error.WriteLine(error.Message); }
         CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
 
+#if STANDALONE
+        var update = Task.Run(StandaloneUpdate.PrepareAsync);
+#endif
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+#if STANDALONE
+        if (update.IsCompletedSuccessfully) update.Result?.ApplyOnExit();
+#endif
     }
 
     public static AppBuilder BuildAvaloniaApp()

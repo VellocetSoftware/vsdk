@@ -110,6 +110,29 @@ try
     library.Uninstall(second);
     Check(new DirectoryInfo(Path.GetDirectoryName(alias)!).LinkTarget == null, "SDK link cleanup");
     Console.WriteLine("SDK link, map pin and cleanup passed");
+
+    using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    var publicKey = key.ExportSubjectPublicKeyInfo();
+    var archive = File.ReadAllBytes(zip);
+    var payload = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object>
+    {
+        [PackageLibrary.Runtime] = new { Assets = new[] { new {
+            PackageId = "Vellocet.Central", Version = "1.0.2", Type = "Full",
+            FileName = "Vellocet.Central-1.0.2-full.nupkg", Size = archive.Length,
+            SHA256 = Convert.ToHexString(SHA256.HashData(archive))
+        } } }
+    });
+    var signature = key.SignData(payload, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+    byte[] Envelope() => JsonSerializer.SerializeToUtf8Bytes(new { payload, signature });
+    var asset = SignedSource.Verify(Envelope(), PackageLibrary.Runtime, publicKey).Assets.Single();
+    Check(StandaloneUpdate.MatchesRelease(zip, asset), "signed release");
+    archive[0] ^= 1;
+    File.WriteAllBytes(zip, archive);
+    Check(!StandaloneUpdate.MatchesRelease(zip, asset), "damaged cached update");
+    payload[^1] ^= 1;
+    try { SignedSource.Verify(Envelope(), PackageLibrary.Runtime, publicKey); throw new Exception("accepted changed feed"); }
+    catch (InvalidDataException) { }
+    Console.WriteLine("Standalone release signature and cached package verification passed");
 }
 finally { sandbox.Delete(true); }
 
