@@ -33,7 +33,7 @@ public partial class LibraryWindow
     }
 
     private string ProductName(string id) => Packages.FirstOrDefault(item => item.Id == id)?.Name ??
-        (id == "stereoform" ? "Stereoform" : id);
+        (id switch { "stereoform" => "Stereoform", "synthmesc" => "Synthmesc", _ => id });
 
     private void UpdateSession()
     {

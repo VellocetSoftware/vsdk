@@ -1,6 +1,6 @@
 # Vellocet Central
 
-Vellocet Central installs and opens Vertex, Stereoform and game SDKs.
+Vellocet Central installs and opens Vertex, Stereoform, Synthmesc and game SDKs.
 Use **Open project…** to open a map or audio project. The **…** menu on each
 installed app or SDK lets you reveal it in Finder or Explorer, copy its install
 path, or choose **Uninstall…**. Uninstall removes the versions Central installed
@@ -16,13 +16,22 @@ using macOS Keychain or Windows Credential Manager. **Sign out** disconnects thi
 desktop. **Manage account** opens the website, where you can sign out all desktops.
 The browser has its own session and may ask you to sign in again.
 
-Choose **Activate license…** in Stereoform’s **…** menu or under **Account → Licenses**.
+Choose **Activate license…** in Stereoform’s or Synthmesc’s **…** menu or under **Account → Licenses**.
 Confirm the account shown in the dialog, enter your key and choose **Activate license**.
 If a download prompted activation, Central resumes it.
 Vertex is free to install and update without Steam or a Vellocet account.
-Stereoform requires an active Vellocet license. The Grimwar and ANEURISM IV
+Stereoform and Synthmesc each require a separate Vellocet license.
+The Grimwar and ANEURISM IV
 SDKs each require Steam ownership of the corresponding game. The Grimwar
 Playtest SDK checks playtest ownership separately. Installed apps can open offline.
+
+On Mac, open Synthmesc directly or use **Show in Finder** to locate its VST3.
+On Windows, choose **Show VST3**. After each install or update, copy the entire
+`Synthmesc.vst3` folder to the appropriate location and rescan plug-ins in your
+audio workstation. Central manages only its downloaded copy.
+
+- macOS uses `~/Library/Audio/Plug-Ins/VST3/`.
+- Windows uses `C:\Program Files\Common Files\VST3`.
 
 In **Extensions**, choose **Manage SDK** beside a game to configure its engine
 and installed game location. Completing setup prepares the writable compiler
@@ -110,7 +119,7 @@ Hub locations and lets users choose a different installation.
 
 Steam delivers Vellocet Central for Windows x64 and Apple silicon. In TeamCity, **Vellocet Central → Update SDK launchers** stages both Steam tools. **Promote staged SDK launchers** assigns the tested build IDs to their Steam branches. The Grimwar tool serves both the retail game and the Playtest. The launch paths are `Launcher/win-x64/Vellocet Central.exe` and `Launcher/osx-arm64/Vellocet Central.app`.
 
-Vertex and Stereoform each have a **Publish** action under **Tool apps**. Game client releases register their matching extension by Steam build ID. For existing client builds, use **Publish SDK for existing game build** in Vellocet Central. See the [TeamCity release guide](https://github.com/VellocetSoftware/build-infra#operator-entry-points).
+Vertex, Stereoform and Synthmesc each have a **Publish** action under **Tool apps**. Game client releases register their matching extension by Steam build ID. For existing client builds, use **Publish SDK for existing game build** in Vellocet Central. See the [TeamCity release guide](https://github.com/VellocetSoftware/build-infra#operator-entry-points).
 
 Central reads the online product catalog, verifies every downloaded archive and installs it directly. Players can also import a signed-in download saved as a `.vcp` file. Installed software and extensions open offline.
 

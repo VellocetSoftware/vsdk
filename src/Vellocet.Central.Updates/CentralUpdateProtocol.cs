@@ -13,7 +13,7 @@ public static class CentralUpdateProtocol
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         "Vellocet", "Central", "Packages");
 
-    public static bool IsSoftware(string id) => id is "vertex" or "stereoform";
+    public static bool IsSoftware(string id) => id is "vertex" or "stereoform" or "synthmesc";
 
     private static string Registration => Path.Combine(PackagesRoot, "launcher.txt");
 

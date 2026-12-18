@@ -73,7 +73,9 @@ internal sealed record LibraryItem(
     public bool AlsoOpen => CanInstall && CanOpen && !Busy;
     public bool PrimaryAction => !IsExtension || CanInstall;
     public bool Current => CanOpen && !CanInstall && Releases.Length != 0;
-    public string OpenName => "Open " + Name;
+    public bool PluginOnly => Id == "synthmesc" && OperatingSystem.IsWindows();
+    public string OpenLabel => PluginOnly ? "Show VST3" : "Open";
+    public string OpenName => PluginOnly ? "Show Synthmesc VST3 in Explorer" : "Open " + Name;
     public static string RevealLabel => OperatingSystem.IsMacOS() ? "Show in Finder" : "Show in Explorer";
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
@@ -86,7 +88,7 @@ internal sealed record LibraryItem(
     {
         (true, _) when Failed => "Retry",
         (true, _) => HasUpdate ? "Update" : "Install",
-        (_, true) => IsExtension ? "Manage SDK" : "Open",
+        (_, true) => IsExtension ? "Manage SDK" : OpenLabel,
         _ => "Unavailable"
     };
     public bool Blocked { get; private set; }
@@ -151,6 +153,7 @@ internal sealed record LibraryItem(
     {
         "vertex" => "Map and game content editor",
         "stereoform" => "Game audio authoring",
+        "synthmesc" => PluginOnly ? "Polyphonic synthesizer · VST3" : "Polyphonic synthesizer · App and VST3",
         _ when Target != null && (CanOpen || CanInstall) => Target.ToString(),
         _ when IsExtension && !CanOpen && !CanInstall => "No compatible build available",
         _ when CanChooseBuild => "Automatic build",
@@ -196,6 +199,7 @@ public partial class LibraryWindow : Window
             var narrow = e.NewSize.Width < 900;
             Sidebar.Width = narrow ? 184 : 208;
             Apps.Classes.Set("single", e.NewSize.Width < 790);
+            Apps.Classes.Set("wide", e.NewSize.Width >= 1140);
             PackageList.Classes.Set("compact", narrow);
             Completed.Classes.Set("compact", narrow);
         };
@@ -325,6 +329,7 @@ public partial class LibraryWindow : Window
         _sdks = sdks.ToArray();
         ClearCompletion();
         UpdatePackageActions();
+        Apps.Classes.Set("three", _software.Length == 3);
         Apps.ItemsSource = _software;
         ShowProjects();
         ShowPage();
@@ -411,6 +416,7 @@ public partial class LibraryWindow : Window
                 await new MainWindow(service).ShowDialog(this);
             }
             else if (item.Id == "vertex") Program.Service().OpenEditor();
+            else if (item.PluginOnly) Reveal(InstallTarget(item));
             else LauncherService.OpenApplication(InstalledEntry(item), item.Name);
         }
         catch (Exception error) { ShowStatus(error.Message); }
@@ -683,13 +689,27 @@ public partial class LibraryWindow : Window
         LibraryStatus.IsVisible = true;
     }
 
+    private static string InstallTarget(LibraryItem item)
+    {
+        var entry = InstalledEntry(item);
+        return item.PluginOnly ? new FileInfo(entry).Directory!.Parent!.Parent!.FullName :
+            LauncherService.ApplicationBundle(entry) ?? entry;
+    }
+
+    private static void Reveal(string target)
+    {
+        var reveal = OperatingSystem.IsMacOS()
+            ? new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", target } }
+            : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "explorer.exe")) { ArgumentList = { "/select,", target } };
+        using var process = Process.Start(reveal);
+    }
+
     private async void LocationClicked(object? sender, RoutedEventArgs args)
     {
         if (sender is not MenuItem { DataContext: LibraryItem item } command) return;
         try
         {
-            var entry = InstalledEntry(item);
-            var target = LauncherService.ApplicationBundle(entry) ?? entry;
+            var target = InstallTarget(item);
             if (command.Tag as string == "copy")
             {
                 if (Clipboard == null) throw new InvalidOperationException("Clipboard is unavailable.");
@@ -697,10 +717,7 @@ public partial class LibraryWindow : Window
                 ShowStatus(item.Name + " install path copied.");
                 return;
             }
-            var reveal = OperatingSystem.IsMacOS()
-                ? new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", target } }
-                : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "explorer.exe")) { ArgumentList = { "/select,", target } };
-            using var process = Process.Start(reveal);
+            Reveal(target);
         }
         catch (Exception error) { ShowStatus(error.Message); }
     }

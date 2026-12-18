@@ -29,7 +29,7 @@ internal sealed record LibraryPackage(
     internal static PackageAccess AccessFor(string id, bool? requiresLicense = null) => id switch
     {
         "vertex" => PackageAccess.Public,
-        "stereoform" => PackageAccess.License,
+        "stereoform" or "synthmesc" => PackageAccess.License,
         _ => requiresLicense == true ? PackageAccess.License : PackageAccess.Steam
     };
 
@@ -42,6 +42,8 @@ internal sealed record LibraryPackage(
         ("vertex", _) => "Vertex.app/Contents/MacOS/Vertex",
         ("stereoform", "win-x64") => "Stereoform/Stereoform.Desktop.exe",
         ("stereoform", _) => "Stereoform.app/Contents/MacOS/Stereoform.Desktop",
+        ("synthmesc", "win-x64") => "Synthmesc.vst3/Contents/x86_64-win/Synthmesc.vst3",
+        ("synthmesc", _) => "Synthmesc.app/Contents/MacOS/Synthmesc",
         _ => throw new InvalidDataException("The package has no supported application."),
     });
 
@@ -100,8 +102,8 @@ internal sealed class PackageLibrary
                 targets[group] = new(fields[0], fields[1]);
             }
             var query = string.Join("&", games.Select(game => game.Key + "=" + game.Value));
-            var json = await CatalogClient.GetStringAsync(CatalogOrigin + "/catalog" +
-                (query.Length == 0 ? "" : "?" + query));
+            var json = await CatalogClient.GetStringAsync(CatalogOrigin + "/catalog?synthmesc=1" +
+                (query.Length == 0 ? "" : "&" + query));
             if (!ApplyCatalog(json)) return false;
             GameBuilds = games;
             Targets = targets;
@@ -516,6 +518,8 @@ internal sealed class PackageLibrary
 
     private static bool HasRequiredFiles(LibraryPackage package, string files) =>
         File.Exists(Path.Combine(files, package.EntryPoint)) &&
+        (package.Id != "synthmesc" || package.Runtime == "win-x64" ||
+            File.Exists(Path.Combine(files, "Synthmesc.vst3/Contents/MacOS/Synthmesc"))) &&
         (package.IsSoftware || Directory.Exists(Path.Combine(files, "Compiler")) &&
             File.Exists(Path.Combine(files, "Compiler.inputs.json")));
 
