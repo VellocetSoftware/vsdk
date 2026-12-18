@@ -102,7 +102,7 @@ internal sealed record LibraryItem(
     public IBrush Accent { get; } = Brush.Parse(Id switch
     {
         "vertex" => "#54C5D5",
-        "stereoform" => "#FF7555",
+        "stereoform" => "#FF2E13",
         "grimwar" => "#F4C344",
         "aneurism-iv" => "#FF6868",
         _ => "#F6F6F6"
