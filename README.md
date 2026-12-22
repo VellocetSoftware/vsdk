@@ -145,7 +145,10 @@ Steam delivers Vellocet Central for Windows x64 and Apple silicon. In TeamCity, 
 
 Vertex, Stereoform and Synthmesc each have a **Publish** action under **Tool apps**. Game client releases register their matching extension by Steam build ID. For existing client builds, use **Publish SDK for existing game build** in Vellocet Central. See the [TeamCity release guide](https://github.com/VellocetSoftware/build-infra#operator-entry-points).
 
-Central reads the online product catalog, verifies every downloaded archive and installs it directly. Players can also import a signed-in download saved as a `.vcp` file. Installed software and extensions open offline.
+Central retries interrupted transfers and verifies every archive before installing it.
+If an app download keeps stopping, choose **… → Download in browser…**. Sign in
+if prompted, save the `.vcp` file, then choose **… → Install from file…** in Central.
+Installed software and extensions open offline.
 
 Vertex verifies the compiler inventory before preparing a writable cache outside
 the installed SDK. Updates select a new compiler revision while keeping maps,

@@ -39,6 +39,7 @@ internal sealed record LibraryItem(
     public bool CanInstall => Release != null && (Entry == null || Installed != null &&
         (IsExtension ? Release.Sha256 != Installed.Sha256 : Release.IsNewerThan(Installed)));
     public bool HasUpdate => CanInstall && Installed != null;
+    public bool CanDownloadInBrowser => CanInstall && !IsExtension && Release is { BrowserDownload: true };
     public bool CanChooseBuild => IsExtension && Id is "aneurism-iv" or "grimwar";
     public bool CanUninstall => Installed != null;
     public bool HasFiles => Entry != null || Installed != null;
@@ -515,6 +516,14 @@ public partial class LibraryWindow : Window
         ShowStatus(message);
     }
 
+    private async void BrowserDownloadClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not MenuItem { DataContext: LibraryItem { CanDownloadInBrowser: true } item }) return;
+        ShowStatus(await AccountSignInWindow.OpenBrowserAsync(this, item.Releases[0].Download)
+            ? "Save the .vcp file, then choose Install from file…"
+            : "Could not open your browser.");
+    }
+
     private async void ImportPackageClicked(object? sender, RoutedEventArgs args)
     {
         if (sender is MenuItem { DataContext: LibraryItem { CanInstall: true } item })
@@ -628,8 +637,13 @@ public partial class LibraryWindow : Window
         }
         catch (Exception error)
         {
-            var message = error is HttpRequestException or OperationCanceledException
-                ? "Download interrupted. Check your connection." : error.Message;
+            var message = error switch
+            {
+                HttpRequestException or OperationCanceledException when item.CanDownloadInBrowser =>
+                    "Download interrupted. Retry or choose Download in browser…",
+                HttpRequestException or OperationCanceledException => "Download interrupted. Check your connection.",
+                _ => error.Message
+            };
             _failures[release.Sha256] = (message, fromFile);
         }
         finally

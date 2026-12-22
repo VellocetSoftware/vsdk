@@ -4,6 +4,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -275,17 +276,13 @@ internal sealed partial class PackageLibrary
             {
                 var zip = Path.Combine(staging, "download.zip");
                 if (source is null)
-                {
-                    using var response = await Downloads.GetAsync(authorizedDownload ?? package.Download, HttpCompletionOption.ResponseHeadersRead, cancellation)
+                    await DownloadAsync(Downloads, authorizedDownload ?? package.Download, zip, package.Bytes, progress, cancellation)
                         .ConfigureAwait(false);
-                    response.EnsureSuccessStatusCode();
-                    await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
-                    await CopyAsync(input, zip, package.Bytes, progress, cancellation).ConfigureAwait(false);
-                }
                 else
                 {
                     await using var input = File.OpenRead(source);
-                    await CopyAsync(input, zip, package.Bytes, progress, cancellation).ConfigureAwait(false);
+                    await using var output = File.Create(zip);
+                    await CopyAsync(input, output, package.Bytes, progress, downloading: false, cancellation).ConfigureAwait(false);
                 }
 
                 var candidate = Path.Combine(staging, "candidate");
@@ -415,19 +412,67 @@ internal sealed partial class PackageLibrary
         }
     }
 
-    private static async Task CopyAsync(Stream input, string path, long expectedBytes, IProgress<InstallProgress> progress,
-        CancellationToken cancellation)
+    internal static async Task DownloadAsync(HttpClient client, Uri url, string path, long expectedBytes,
+        IProgress<InstallProgress> progress, CancellationToken cancellation)
     {
         await using var output = File.Create(path);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                var offset = output.Position;
+                if (offset > 0) request.Headers.Range = new(offset, null);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation)
+                    .ConfigureAwait(false);
+                response.EnsureSuccessStatusCode();
+                if (response.StatusCode == HttpStatusCode.PartialContent)
+                {
+                    var range = response.Content.Headers.ContentRange;
+                    if (range is not { Unit: "bytes" } || range.From != offset || range.To != expectedBytes - 1 ||
+                        range.Length != expectedBytes)
+                        throw new InvalidDataException("The server returned an unexpected part of the download.");
+                }
+                else if (offset > 0)
+                {
+                    // A server that ignores Range sends the entire archive again.
+                    output.SetLength(0);
+                }
+
+                await using var input = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+                await CopyAsync(input, output, expectedBytes, progress, downloading: true, cancellation).ConfigureAwait(false);
+                return;
+            }
+            catch (HttpRequestException error) when (attempt < 3 && (error.HttpRequestError is
+                HttpRequestError.ConnectionError or HttpRequestError.ResponseEnded || error.InnerException is IOException))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                progress.Report(new InstallProgress("Reconnecting…"));
+                await Task.Delay(TimeSpan.FromSeconds(attempt), cancellation).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static async Task CopyAsync(Stream input, FileStream output, long expectedBytes, IProgress<InstallProgress> progress,
+        bool downloading, CancellationToken cancellation)
+    {
         var buffer = new byte[128 * 1024];
-        long bytes = 0;
-        int count;
+        var bytes = output.Position;
         var percent = -1;
         var sample = Stopwatch.StartNew();
-        long sampleBytes = 0;
+        var sampleBytes = bytes;
         double? speed = null;
-        while ((count = await input.ReadAsync(buffer, cancellation).ConfigureAwait(false)) > 0)
+        while (true)
         {
+            int count;
+            try { count = await input.ReadAsync(buffer, cancellation).ConfigureAwait(false); }
+            catch (IOException error) when (downloading)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (bytes == expectedBytes) return;
+                throw new HttpRequestException(HttpRequestError.ResponseEnded, "Download interrupted.", error);
+            }
+            if (count == 0) break;
             bytes += count;
             if (bytes > expectedBytes) throw new InvalidDataException("The archive is larger than the published download.");
             await output.WriteAsync(buffer.AsMemory(0, count), cancellation).ConfigureAwait(false);
@@ -444,7 +489,9 @@ internal sealed partial class PackageLibrary
             percent = next;
             progress.Report(new InstallProgress("Transferring", percent, speed, expectedBytes - bytes));
         }
-        if (bytes != expectedBytes) throw new InvalidDataException("The archive is incomplete. Download it again.");
+        if (bytes == expectedBytes) return;
+        if (downloading) throw new HttpRequestException(HttpRequestError.ResponseEnded, "Download interrupted.");
+        throw new InvalidDataException("The archive is incomplete. Download it again.");
     }
 
     private static void Extract(LibraryPackage package, string zip, string files,

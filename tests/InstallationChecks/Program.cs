@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Vellocet-Proprietary
 
 using System.IO.Compression;
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Vellocet.Central;
@@ -37,6 +38,17 @@ try
         Check(library.ApplyCatalog(JsonSerializer.Serialize(new PackageCatalog(1, [package]))), "catalog");
         return library.Available.Single();
     }
+
+    var stereoform = Release("stereoform", "Stereoform", 1);
+    var original = File.ReadAllBytes(zip);
+    foreach (var supportsRange in new[] { true, false })
+    {
+        using var client = new HttpClient(new InterruptedDownload(original, supportsRange));
+        var download = Path.Combine(sandbox.FullName, "download.zip");
+        await PackageLibrary.DownloadAsync(client, stereoform.Download, download, original.Length, progress, default);
+        Check(File.ReadAllBytes(download).SequenceEqual(original), "recovered archive");
+    }
+    Console.WriteLine("Interrupted download resume and full restart passed");
 
     foreach (var (id, name) in new[] { ("vertex", "Vertex"), ("stereoform", "Stereoform"), ("synthmesc", "Synthmesc") })
     {
@@ -139,4 +151,35 @@ finally { sandbox.Delete(true); }
 static void Check(bool passed, string message)
 {
     if (!passed) throw new Exception(message);
+}
+
+sealed class InterruptedDownload(byte[] data, bool supportsRange) : HttpMessageHandler
+{
+    private bool _interrupted;
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var split = data.Length / 2;
+        if (!_interrupted)
+        {
+            _interrupted = true;
+            var prefix = data[..split];
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = supportsRange ? new StreamContent(new DisconnectedStream(prefix)) : new ByteArrayContent(prefix)
+            });
+        }
+
+        if (request.Headers.Range?.Ranges.Single().From != split) throw new Exception("Wrong resume offset");
+        if (!supportsRange) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(data) });
+        var content = new ByteArrayContent(data[split..]);
+        content.Headers.ContentRange = new(split, data.Length - 1, data.Length);
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content });
+    }
+
+    private sealed class DisconnectedStream(byte[] data) : MemoryStream(data)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            Position == Length ? throw new IOException("Connection closed") : base.ReadAsync(buffer, cancellationToken);
+    }
 }
