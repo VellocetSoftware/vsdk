@@ -232,23 +232,17 @@ namespace Vellocet.Sdk.Editor.Maps
                    extension.Equals(".bytes", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsBakeArtifact(string fileName, string sceneName)
-        {
-            if (string.IsNullOrWhiteSpace(fileName))
-                return false;
+        private static bool IsBakeArtifact(string fileName, string sceneName) =>
+            IsLightingArtifact(fileName, sceneName) ||
+            string.Equals(fileName, "OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith("NavMesh", StringComparison.OrdinalIgnoreCase);
 
-            if (string.Equals(fileName, "LightingData.asset", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(fileName, "OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            if (fileName.StartsWith("Lightmap-", StringComparison.OrdinalIgnoreCase) ||
-                fileName.StartsWith("ReflectionProbe-", StringComparison.OrdinalIgnoreCase) ||
-                fileName.StartsWith("NavMesh", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return !string.IsNullOrWhiteSpace(sceneName) &&
-                   fileName.StartsWith(sceneName + " Baking Set", StringComparison.OrdinalIgnoreCase);
-        }
+        internal static bool IsLightingArtifact(string fileName, string sceneName) =>
+            string.Equals(fileName, "LightingData.asset", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith("Lightmap-", StringComparison.OrdinalIgnoreCase) ||
+            fileName.StartsWith("ReflectionProbe-", StringComparison.OrdinalIgnoreCase) ||
+            (!string.IsNullOrWhiteSpace(sceneName) &&
+             fileName.StartsWith(sceneName + " Baking Set", StringComparison.OrdinalIgnoreCase));
 
         private static bool IsProbeVolumeBakingSet(string fileName, string sceneName)
         {

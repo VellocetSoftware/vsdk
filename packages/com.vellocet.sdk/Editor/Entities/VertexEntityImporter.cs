@@ -89,7 +89,10 @@ namespace Vellocet.Sdk.Editor.Entities
                         if (VertexEntityProperties.Apply(marker, definition.Id, value, source, context)) continue;
                         if (DoorGameProperties.Apply(marker, definition.Id, value, markers, context)) continue;
                         var field = fields[definition.Id];
-                        field.SetValue(marker, ConvertValue(field.FieldType, value, markers, context));
+                        var converted = ConvertValue(field.FieldType, value, markers, context);
+                        if (definition is { Editor: "point", Space: "local" } && converted is Vector3 offset)
+                            converted = new Vector3(offset.x, offset.y, -offset.z);
+                        field.SetValue(marker, converted);
                     }
                     if (GeometryRole(marker.GetType()) == "brushes" && marker is not IEntityImportGroup &&
                         marker is not ButtonMarker { Model: not "" })

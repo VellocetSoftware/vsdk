@@ -90,6 +90,8 @@ namespace Vellocet.Sdk.Editor.Maps
             var development = EditorUserBuildSettings.development;
             try
             {
+                if (options.CompiledLighting != null)
+                    backup.CopyLighting(scenePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
                 File.WriteAllText(scenePath + ".meta", "fileFormatVersion: 2\nguid: " + sceneGuid + "\n");
                 options.BaseMapSmallestHole = map.smallestHole;
@@ -184,6 +186,26 @@ namespace Vellocet.Sdk.Editor.Maps
                     AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
                 }
                 catch { Restore(); throw; }
+            }
+
+            // MapDef compiles back up the entire Compiled folder as Output0. Keep the original intact for rollback.
+            public void CopyLighting(string scenePath)
+            {
+                var name = Path.GetFileNameWithoutExtension(scenePath);
+                var source = Path.Combine(root, "Output0", name);
+                var destination = Path.ChangeExtension(scenePath, null);
+                Directory.CreateDirectory(destination);
+                Copy(source + ".meta", destination + ".meta");
+                foreach (var file in Directory.EnumerateFiles(source))
+                {
+                    var asset = Path.GetFileName(file);
+                    if (asset.EndsWith(".meta", StringComparison.Ordinal) ||
+                        !MapBakeArtifactFileMirror.IsLightingArtifact(asset, name)) continue;
+                    var target = Path.Combine(destination, asset);
+                    File.Copy(file, target);
+                    Copy(file + ".meta", target + ".meta");
+                }
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
             }
 
             public void Restore()

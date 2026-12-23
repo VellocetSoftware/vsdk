@@ -211,6 +211,7 @@ namespace Vellocet.Sdk.Editor.Maps
                 }
 
                 AssetDatabase.ImportAsset(compiledScenePath, ImportAssetOptions.ForceUpdate);
+                options?.CompiledLighting?.VerifyLighting(scene);
 
                 if (string.Equals(receipt.contentKind, MapCompilationReceipt.AddonContentKind,
                         StringComparison.OrdinalIgnoreCase) &&
@@ -271,7 +272,7 @@ namespace Vellocet.Sdk.Editor.Maps
             }
             finally
             {
-                var shouldReopenAuthoringScene = skippedLighting != null;
+                var shouldReopenAuthoringScene = skippedLighting != null && options.CompiledLighting == null;
                 try
                 {
                     if (Array.Exists(sceneSetup, scene => scene.isLoaded && scene.isActive) &&
@@ -339,6 +340,14 @@ namespace Vellocet.Sdk.Editor.Maps
             error = string.Empty;
             if (!(options?.SkipLightingBake ?? false))
                 return true;
+
+            if (options.CompiledLighting is { } previous)
+            {
+                artifacts = new MapAuthoringBakeArtifactSyncUtility.SkippedLightingArtifacts(previous, null);
+                session.Record(MapAuthoringBakeArtifactSyncUtility.PreserveSkippedLightingPassName, true,
+                    $"Reusing {previous.LightmapCount} lightmap slot(s) from the previous compiled scene.");
+                return true;
+            }
 
             session.Report(0.025f, "Copying existing authoring bake artifacts into skipped-lighting compiled scene.");
             var succeeded = MapAuthoringBakeArtifactSyncUtility.PrepareSkippedLighting(
@@ -567,6 +576,7 @@ namespace Vellocet.Sdk.Editor.Maps
             public MapLightmapQuality LightmapQuality { get; set; } = MapLightmapQuality.Medium;
             public bool RequireNonDevelopmentBuild { get; set; }
             public bool SkipLightingBake { get; set; }
+            internal MapCompiledBakeSnapshot CompiledLighting { get; set; }
             public bool? CompressLightmaps { get; set; }
             public bool SkipSpatialOctreeBake { get; set; }
             public bool ConfigureToolVisuals { get; set; } = true;

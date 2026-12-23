@@ -39,6 +39,37 @@ namespace Vellocet.Sdk.Editor.Maps
         private Dictionary<string, ReflectionProbeBakeRecord> ReflectionProbes { get; set; } = new();
         private Dictionary<Guid, int[]> BakedPrefabLights { get; set; } = new();
 
+        internal static MapCompiledBakeSnapshot CaptureForReuse(string scenePath)
+        {
+            if (Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
+                throw new InvalidOperationException("Save the open scenes before compiling a map.");
+
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            try
+            {
+                var previous = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                var snapshot = Capture(previous, null);
+                if (!snapshot.HasLightingData || snapshot.LightmapCount == 0 ||
+                    snapshot.Lightmaps.Any(slot => string.IsNullOrEmpty(slot.ColorPath)))
+                    throw new InvalidOperationException("No complete lightmap bake to reuse. Run Compile Map first.");
+                return snapshot;
+            }
+            finally
+            {
+                if (setup.Any(s => s.isLoaded) && setup.All(s => !string.IsNullOrEmpty(s.path)))
+                    EditorSceneManager.RestoreSceneManagerSetup(setup);
+                else
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+        }
+
+        internal void VerifyLighting(Scene scene)
+        {
+            if (AssetDatabase.GetAssetPath(Lightmapping.GetLightingDataAssetForScene(scene)) != LightingDataPath ||
+                !Lightmaps.SequenceEqual(CaptureLightmaps(null)))
+                throw new InvalidOperationException("Could not restore the compiled lightmaps. Run Compile Map to rebake.");
+        }
+
         internal static MapCompiledBakeSnapshot Capture(Scene compiledScene,
             IReadOnlyDictionary<string, string> assetMap)
         {
@@ -333,7 +364,7 @@ namespace Vellocet.Sdk.Editor.Maps
                     ? $"{lightmapCount} lightmap slot(s)"
                     : "no lighting data";
                 return
-                    $"Applied preserved authoring lighting to the skipped-lighting compiled scene ({lighting}; " +
+                    $"Applied preserved lighting to the compiled scene ({lighting}; " +
                     $"{RenderersApplied} renderer(s), {TerrainsApplied} terrain(s), " +
                     $"{ReflectionProbesApplied} reflection probe(s); " +
                     $"{mirror?.Copied ?? 0} artifact file(s) copied, {mirror?.Relocated ?? 0} payload(s) moved to shared storage).";

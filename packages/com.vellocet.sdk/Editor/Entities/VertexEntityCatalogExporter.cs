@@ -238,6 +238,13 @@ namespace Vellocet.Sdk.Editor.Entities
                 Editor = kind == "string" && (field.IsDefined(typeof(TextAreaAttribute)) || field.IsDefined(typeof(MultilineAttribute))) ? "multiline" : null,
                 DefaultValue = array ? ((Array)value ?? Array.Empty<object>()).Cast<object>().Select(item => Value(type, item)).ToArray() : Value(type, value)
             };
+            if (id == "end_offset" && value is Vector3 end)
+            {
+                definition.Editor = "point";
+                definition.Space = "local";
+                definition.Units = "metres";
+                definition.DefaultValue = VertexSceneCapture.Vector(end);
+            }
             if (kind == "record")
             {
                 var defaults = Activator.CreateInstance(type);

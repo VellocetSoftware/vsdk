@@ -70,7 +70,14 @@ namespace Vellocet.Sdk.Editor.Maps
             return true;
         }
 
-        public static MapDefinition Compile(MapDefinition map)
+        internal static bool CanReuseLighting(MapDefinition map) =>
+            !map.IsDraft && !string.IsNullOrEmpty(map.compiledScenePath) &&
+            map.compiledScenePath == BaseMapArtifactLayout.FromDefinitionPath(AssetDatabase.GetAssetPath(map), map.id).CompiledScenePath &&
+            File.Exists(map.compiledScenePath);
+
+        public static MapDefinition Compile(MapDefinition map) => Compile(map, keepLightmaps: false);
+
+        public static MapDefinition Compile(MapDefinition map, bool keepLightmaps)
         {
             EditorCommandState.RequireMapCompilation();
             if (!TryValidateSource(map, out var error)) throw new InvalidOperationException(error);
@@ -83,6 +90,13 @@ namespace Vellocet.Sdk.Editor.Maps
                 BakePolicy = VertexBakePolicy.Create(), LightmapQuality = MapLightmapQuality.High,
                 RequireNonDevelopmentBuild = true
             };
+            if (keepLightmaps)
+            {
+                if (!CanReuseLighting(map))
+                    throw new InvalidOperationException("Compile the map with lighting first.");
+                options.SkipLightingBake = true;
+                options.CompiledLighting = MapCompiledBakeSnapshot.CaptureForReuse(map.compiledScenePath);
+            }
             options.ScriptSource = script;
             options.ReportProgress = (fraction, message) =>
             {

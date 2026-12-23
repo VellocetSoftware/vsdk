@@ -49,7 +49,16 @@ namespace Vellocet.Sdk.Editor.Maps
             if (!map.IsAddon && !BaseMapAuthoring.TryValidateSource(map, out var error))
                 EditorGUILayout.HelpBox(error, MessageType.Info);
             using (new EditorGUI.DisabledScope(!SdkEditorCommands.CanCompile(map)))
+            {
                 if (GUILayout.Button("Compile Map")) { BaseMapAuthoring.Compile(map); GUIUtility.ExitGUI(); }
+                using (new EditorGUI.DisabledScope(!BaseMapAuthoring.CanReuseLighting(map)))
+                    if (GUILayout.Button(new GUIContent("Compile Map (Keep Lightmaps)",
+                            "Reuse the last compiled lighting. Use Compile Map after changing geometry or lighting.")))
+                    {
+                        BaseMapAuthoring.Compile(map, keepLightmaps: true);
+                        GUIUtility.ExitGUI();
+                    }
+            }
             if (!map.IsAddon && (previousEnabled != map.Enabled || previousEditorOnly != map.EditorOnly))
             {
                 try { SdkHost.Actions?.BaseMaps?.Publish?.Invoke(map); }

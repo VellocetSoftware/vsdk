@@ -212,7 +212,14 @@ namespace Vellocet.Sdk.Editor.Entities
                 if (property.Id == "spline_container" && marker is ISplineEntityMarker) continue;
                 if (property.Id == "arguments" && marker is LogicScriptMarker script)
                 { values[property.Id] = script.Arguments.Select(a => (object)(a.Name + "=" + a.Expression)).ToArray(); continue; }
-                if (fields.TryGetValue(property.Id, out var field)) values[property.Id] = Value(field.FieldType, field.GetValue(marker), options.AssetKey, ids);
+                if (fields.TryGetValue(property.Id, out var field))
+                {
+                    var value = field.GetValue(marker);
+                    // Point markers are imported with unit scale. Bake the hierarchy scale into the local offset.
+                    values[property.Id] = property is { Editor: "point", Space: "local" } && value is Vector3 offset
+                        ? Vector(Quaternion.Inverse(marker.transform.rotation) * marker.transform.TransformVector(offset))
+                        : Value(field.FieldType, value, options.AssetKey, ids);
+                }
                 else if (property.Id.StartsWith("game_", StringComparison.Ordinal))
                 {
                     var settingsType = SdkGame.Current.DoorSettingsComponentType;
@@ -371,7 +378,7 @@ namespace Vellocet.Sdk.Editor.Entities
         public static Vector3Data Position(Vector3 p) => new(p.x, p.y, -p.z);
         public static QuaternionData Rotation(Quaternion q) => new(-q.x, -q.y, q.z, q.w);
         private static object[] QuaternionValue(Quaternion q) => new object[] { (double)-q.x, (double)-q.y, (double)q.z, (double)q.w };
-        private static object[] Vector(Vector3 p) => new object[] { (double)p.x, (double)p.y, (double)-p.z };
+        internal static object[] Vector(Vector3 p) => new object[] { (double)p.x, (double)p.y, (double)-p.z };
         private static object[] Pair(string name, object value) => new[] { name, value };
         private static int[] Winding(int[] indices, bool mirrored) { if (!mirrored) for (var i = 0; i < indices.Length; i += 3) (indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]); return indices; }
         private static bool EditorOnly(Transform t) { for (; t; t = t.parent) if (t.CompareTag("EditorOnly") || (t.gameObject.hideFlags & HideFlags.DontSaveInEditor) != 0) return true; return false; }

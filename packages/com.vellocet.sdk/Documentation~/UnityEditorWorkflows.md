@@ -18,6 +18,11 @@ Creation makes a draft asset. Its first successful compile enables it. Failed or
 canceled compilation leaves previous output and availability intact. Recompiling
 an existing disabled map does not enable it.
 
+For gameplay changes such as moving a zipline, select the map definition and choose
+**Compile Map (Keep Lightmaps)** in the Inspector. This reuses the last compiled
+lighting and rebuilds the rest of the map. Use **Compile Map** for the first bake
+and whenever geometry or lighting changes.
+
 Keep one definition per folder, outside every map's `Compiled` output. Compiled scenes, bake data, and the receipt live
 in that folder's `Compiled` directory. Compilation manages the scene reference,
 music selection, content revision, and Addressables entries. Keep editing the

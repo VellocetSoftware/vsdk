@@ -455,8 +455,31 @@ namespace Vellocet.Sdk.Editor.Entities
                         continue;
 
                     EditorGUILayout.PropertyField(iterator, true);
+                    if (!serializedObject.isEditingMultipleObjects && iterator.propertyPath == "endOffset" &&
+                        iterator.propertyType == SerializedPropertyType.Vector3)
+                        DrawHorizontalEndpoint(marker.transform, iterator);
                 }
             }
+        }
+
+        private static void DrawHorizontalEndpoint(Transform start, SerializedProperty offset)
+        {
+            var horizontal = HorizontalOffset(start, offset.vector3Value);
+            using (new EditorGUI.DisabledScope(!horizontal.HasValue || EditorApplication.isPlayingOrWillChangePlaymode))
+            {
+                if (!GUILayout.Button(new GUIContent("Make Horizontal",
+                        "Match the endpoint to the start height. Requires at least 0.5 m of horizontal span."))) return;
+                Undo.SetCurrentGroupName("Make endpoint horizontal");
+                offset.vector3Value = horizontal.Value;
+            }
+        }
+
+        private static Vector3? HorizontalOffset(Transform start, Vector3 localOffset)
+        {
+            var span = start.TransformVector(localOffset);
+            if (Mathf.Abs(span.y) < 0.00001f) return null;
+            span.y = 0f;
+            return span.magnitude >= 0.5f ? start.InverseTransformVector(span) : null;
         }
 
         private bool ShouldDrawMarkerSpecificProperty(EntityMarker marker, SerializedProperty property)

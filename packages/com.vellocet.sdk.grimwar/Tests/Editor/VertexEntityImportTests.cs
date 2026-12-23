@@ -339,6 +339,33 @@ namespace Vellocet.Sdk.Tests.Editor
         }
 
         [Test]
+        public void ZiplineCapturePreservesBothAnchorsWithRotationAndNonUniformScale()
+        {
+            var scene = EditorSceneManager.NewPreviewScene();
+            var source = new GameObject("Cable");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(source, scene);
+            try
+            {
+                source.transform.SetPositionAndRotation(new Vector3(7, 5, -9), Quaternion.Euler(21, 35, 8));
+                source.transform.localScale = new Vector3(1.5f, 2f, .5f);
+                var marker = source.AddComponent<ZiplineMarker>();
+                var end = new Vector3(-3, 2, 15);
+                marker.EndPoint = end;
+                var captured = VertexSceneCapture.Capture(scene, new VertexSceneCapture.Options
+                    { MapId = Guid.NewGuid(), Catalog = VertexEntityCatalogExporter.Create() });
+                Assert.That(captured.Complete, Is.True);
+                using var built = VertexMapBuilder.Build(MapAsset.Deserialize(captured.Map.Serialize()), null);
+                var restored = built.Root.GetComponentInChildren<ZiplineMarker>(true);
+                Assert.That(Vector3.Distance(restored.transform.position, source.transform.position), Is.LessThan(.0001f));
+                Assert.That(Vector3.Distance(restored.EndPoint, end), Is.LessThan(.0001f));
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        [Test]
         public void EntireCatalogImportsWithTypedAssetsPathsLightsVolumesAndStableOwnership()
         {
             var catalog = VertexEntityCatalogExporter.Create();
