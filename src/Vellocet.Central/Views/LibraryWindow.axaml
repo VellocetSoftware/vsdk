@@ -135,6 +135,7 @@
           <MenuFlyout>
             <MenuItem Header="{x:Static views:LibraryItem.RevealLabel}" IsVisible="{Binding HasFiles}" Click="LocationClicked" />
             <MenuItem Header="Show VST3 in Finder" Tag="plugin" IsVisible="{Binding CanRevealPlugin}" Click="LocationClicked" />
+            <MenuItem Header="Install system VST3…" IsVisible="{Binding CanCopyPlugin}" IsEnabled="{Binding CanManage}" Click="SystemPluginClicked" />
             <MenuItem Header="Copy install path" Tag="copy" IsVisible="{Binding HasFiles}" Click="LocationClicked" />
             <MenuItem Header="Choose game build…" IsVisible="{Binding CanChooseBuild}" IsEnabled="{Binding CanManage}" Click="ChooseBuildClicked" />
             <MenuItem Header="Activate license…" IsVisible="{Binding CanActivate}" IsEnabled="{Binding CanManage}" Click="ProductLicenseClicked" />

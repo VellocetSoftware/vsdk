@@ -82,11 +82,12 @@ internal sealed partial class PackageLibrary
         (OperatingSystem.IsMacOS() ? "osx-" : OperatingSystem.IsWindows() ? "win-" : "linux-") +
         RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-    internal PackageLibrary(string root, string apps, string plugins, string? shortcuts)
+    internal PackageLibrary(string root, string apps, string plugins, string? shortcuts, string? systemPlugins = null)
     {
         _root = root;
         _apps = apps;
         _plugins = plugins;
+        _systemPlugins = systemPlugins;
         _shortcuts = shortcuts;
     }
 

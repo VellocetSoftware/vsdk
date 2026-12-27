@@ -34,16 +34,25 @@ and audio workstations first. On macOS, find your apps in
 `%LOCALAPPDATA%\Programs\Vellocet`. Each app keeps the same path across updates.
 Keep projects and presets outside these folders.
 
-Central registers Synthmesc for your user account. Rescan plug-ins in your
-audio workstation after installation. Choose **Show VST3** to find the plug-in.
+Close your audio workstation before installing or updating Synthmesc.
+Choose **Show VST3** to find the plug-in and rescan after installation.
 
 - macOS uses `~/Library/Audio/Plug-Ins/VST3/Synthmesc.vst3`.
-- Windows uses `%LOCALAPPDATA%\Programs\Common\VST3\Synthmesc.vst3`.
+- On Windows, choose **Install for all users** for FL Studio and hosts that
+  scan the system folder. For an existing installation, choose Synthmesc’s
+  **… → Install system VST3…**. Approve the Windows copy to
+  `%CommonProgramFiles%\VST3\Synthmesc.vst3`. Approve replacement of the
+  shared files on each update. Uninstalling your user copy leaves the shared
+  folder in place. Remove it separately if no other account needs it.
+- For hosts that support a user installation, Windows also offers
+  `%LOCALAPPDATA%\Programs\Common\VST3\Synthmesc.vst3`. Central removes its
+  user link after verifying the system copy.
 
 If you installed another copy manually, check which version your workstation
 loads. Central leaves manual copies alone. To replace a manual copy in the
-user folder, move it aside and choose **Check for updates**. Hosts restricted
-to system-wide VST3 folders may still require a separate manual install.
+user folder, move it aside and choose **Check for updates**. If the system
+copy was installed manually or a copy was interrupted, move that folder out
+of the scan path before choosing **Install system VST3…** again.
 
 Central keeps a link at each app’s former active path so existing shortcuts
 continue to work. Use **Show in Finder** or **Show in Explorer** for new

@@ -3,7 +3,9 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.VisualBasic.FileIO;
 using Vellocet.Central.Updates;
 
 namespace Vellocet.Central;
@@ -12,8 +14,10 @@ internal sealed partial class PackageLibrary
 {
     private const string AppReceiptName = ".central.json";
     private const string Plugin = "Synthmesc.vst3";
+    private static readonly string[] PluginBinaries = [Plugin, "SynthmescCore.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll"];
     private readonly string _apps;
     private readonly string _plugins;
+    private readonly string? _systemPlugins;
     private readonly string? _shortcuts;
 
     internal static PackageLibrary ForCurrentUser()
@@ -22,7 +26,8 @@ internal sealed partial class PackageLibrary
         var programs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
         var root = CentralUpdateProtocol.PackagesRoot;
         return OperatingSystem.IsWindows()
-            ? new(root, Path.Combine(programs, "Vellocet"), Path.Combine(programs, "Common", "VST3"), null)
+            ? new(root, Path.Combine(programs, "Vellocet"), Path.Combine(programs, "Common", "VST3"), null,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles), "VST3"))
             : new(root, Path.Combine(Path.GetDirectoryName(root)!, "Apps"),
                 Path.Combine(home, "Library", "Audio", "Plug-Ins", "VST3"), Path.Combine(home, "Applications", "Vellocet"));
     }
@@ -39,10 +44,15 @@ internal sealed partial class PackageLibrary
     private static string Payload(LibraryPackage package, string files) =>
         package.HasWrapper ? Path.Combine(files, "Stereoform") : files;
 
-    private static bool HasAppFiles(LibraryPackage package, string directory) =>
-        File.Exists(Path.Combine(directory, package.AppExecutable)) &&
-        (package.Id != "synthmesc" || package.Runtime == "win-x64" ||
-            File.Exists(Path.Combine(directory, "Synthmesc.vst3/Contents/MacOS/Synthmesc")));
+    internal static bool HasAppFiles(LibraryPackage package, string directory)
+    {
+        var entry = Path.Combine(directory, package.AppExecutable);
+        if (package.Id != "synthmesc") return File.Exists(entry);
+        if (package.Runtime != "win-x64")
+            return File.Exists(entry) && File.Exists(Path.Combine(directory, "Synthmesc.vst3/Contents/MacOS/Synthmesc"));
+        var binary = Path.GetDirectoryName(entry)!;
+        return PluginBinaries.All(name => File.Exists(Path.Combine(binary, name)));
+    }
 
     private static void RequireDirectory(string path)
     {
@@ -128,10 +138,74 @@ internal sealed partial class PackageLibrary
     {
         get
         {
+            if (SystemPluginInstalled) return Path.Combine(_systemPlugins!, Plugin);
             var target = Path.Combine(AppDirectory("synthmesc"), Plugin);
             var path = Path.Combine(_plugins, Plugin);
             return PointsTo(path, target) ? path : target;
         }
+    }
+
+    private string SystemReceipt => Path.Combine(_root, "synthmesc", "system-vst3.json");
+    internal bool SystemPluginInstalled => _systemPlugins != null && File.Exists(SystemReceipt) &&
+        Directory.Exists(Path.Combine(_systemPlugins, Plugin));
+
+    private static string BundleManifest(string folder)
+    {
+        RequireDirectory(folder);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0, IgnoreInaccessible = false };
+        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", options))
+        {
+            if ((item.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"Cannot copy a linked plug-in file: {item.FullName}");
+            if (item is not FileInfo file) continue;
+            using var stream = file.OpenRead();
+            files.Add(Path.GetRelativePath(folder, file.FullName), Convert.ToHexString(SHA256.HashData(stream)));
+        }
+        return JsonSerializer.Serialize(files);
+    }
+
+    internal void InstallSystemPlugin(LibraryPackage package, Action<string, string> copy)
+    {
+        if (_systemPlugins == null || !Path.IsPathFullyQualified(_systemPlugins) || package.Id != "synthmesc")
+            throw new InvalidOperationException("System VST3 installation is unavailable.");
+        var root = Path.Combine(_root, package.Id);
+        RequireDirectory(root);
+        using var installLock = LockInstallation(root);
+        var app = AppDirectory(package.Id);
+        RequireDirectory(_apps);
+        if (AppReceipt(app, package.Id) != package || !HasAppFiles(package, app) || !UnchangedSize(app, package))
+            throw new IOException("Check the Synthmesc installation before copying the VST3.");
+        var source = Path.Combine(app, Plugin);
+        var target = Path.Combine(_systemPlugins, Plugin);
+        var manifest = BundleManifest(source);
+        if (Directory.Exists(_systemPlugins)) RequireDirectory(_systemPlugins);
+        if (Path.Exists(target) || new DirectoryInfo(target).LinkTarget != null)
+        {
+            var previous = SystemPluginInstalled ? File.ReadAllText(SystemReceipt) : null;
+            if (previous == null || previous != BundleManifest(target))
+                throw new IOException($"Move the existing or modified plug-in aside first: {target}");
+            if (previous == manifest) return;
+        }
+
+        if (Directory.Exists(_systemPlugins))
+            copy(source, target);
+        else
+        {
+            // The shell copy requires an existing parent, even on the first VST3 installation.
+            var staging = Directory.CreateTempSubdirectory();
+            try
+            {
+                FileSystem.CopyDirectory(source, Path.Combine(staging.FullName, Plugin));
+                copy(staging.FullName, _systemPlugins);
+            }
+            finally { staging.Delete(true); }
+        }
+        if (BundleManifest(target) != manifest)
+            throw new IOException($"The system copy is incomplete. Move it aside and try again: {target}");
+        WriteLocalFile(SystemReceipt, manifest);
+        var link = Path.Combine(_plugins, Plugin);
+        if (PointsTo(link, source)) Unlink(link);
     }
 
     // Vertex pins exact SDK manifests in maps. A movable display link must never replace a project pin.
@@ -255,6 +329,17 @@ internal sealed partial class PackageLibrary
             if (UnchangedSize(files, version)) RemoveVersion(version);
         }
 
+        if (id == "synthmesc" && SystemPluginInstalled)
+        {
+            RequireDirectory(_systemPlugins!);
+            var manifest = File.ReadAllText(SystemReceipt);
+            if (BundleManifest(PluginLocation) != manifest)
+                return $"The system VST3 has changed. Check {PluginLocation} before updating.";
+            var link = Path.Combine(_plugins, Plugin);
+            if (PointsTo(link, Path.Combine(directory, Plugin))) Unlink(link);
+            return BundleManifest(Path.Combine(directory, Plugin)) == manifest
+                ? null : "Choose Install system VST3… in Synthmesc’s menu to refresh the system copy.";
+        }
         string? warning = null;
         foreach (var (path, target) in AppLinks(app))
         {
@@ -279,6 +364,20 @@ internal sealed partial class PackageLibrary
         if (Directory.Exists(directory) && existing == null)
             throw new IOException($"Central does not own {directory}. Move it aside before installing.");
         RequireClosed(package);
+        if (package.Id == "synthmesc" && package.Runtime == "win-x64" && existing?.Sha256 == package.Sha256 &&
+            !HasAppFiles(package, directory))
+        {
+            // Restore missing siblings only from the same verified release, without replacing user files.
+            var relative = Path.GetDirectoryName(package.AppExecutable)!;
+            var binary = Path.Combine(directory, relative);
+            RequireDirectory(Path.Combine(directory, Plugin));
+            RequireDirectory(Path.Combine(directory, Plugin, "Contents"));
+            RequireDirectory(binary);
+            foreach (var name in PluginBinaries)
+                if (!File.Exists(Path.Combine(binary, name)))
+                    File.Copy(Path.Combine(files, relative, name), Path.Combine(binary, name));
+            return;
+        }
         if (existing != null && !UnchangedSize(directory, existing))
             throw new IOException($"Files have changed in {directory}. Move your files out before updating.");
         var receipt = Path.Combine(files, AppReceiptName);

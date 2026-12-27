@@ -76,6 +76,7 @@ internal sealed record LibraryItem(
     public bool Current => CanOpen && !CanInstall && Releases.Length != 0;
     public bool CanRevealPlugin => Id == "synthmesc" && CanOpen && !PluginOnly;
     public bool PluginOnly => Id == "synthmesc" && OperatingSystem.IsWindows();
+    public bool CanCopyPlugin => PluginOnly && CanOpen;
     public string OpenLabel => PluginOnly ? "Show VST3" : "Open";
     public string OpenName => PluginOnly ? "Show Synthmesc VST3 in Explorer" : "Open " + Name;
     public static string RevealLabel => OperatingSystem.IsMacOS() ? "Show in Finder" : "Show in Explorer";
@@ -421,7 +422,12 @@ public partial class LibraryWindow : Window
                 await new MainWindow(service).ShowDialog(this);
             }
             else if (item.Id == "vertex") Program.Service().OpenEditor();
-            else if (item.PluginOnly) Reveal(InstallTarget(item));
+            else if (item.PluginOnly)
+            {
+                Reveal(InstallTarget(item));
+                if (!Program.Library.SystemPluginInstalled)
+                    ShowStatus("For FL Studio, choose Install system VST3… in Synthmesc’s menu.");
+            }
             else LauncherService.OpenApplication(InstalledEntry(item), item.Name);
         }
         catch (Exception error) { ShowStatus(error.Message); }
@@ -460,6 +466,48 @@ public partial class LibraryWindow : Window
         }
     }
 
+    private async void SystemPluginClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is MenuItem { DataContext: LibraryItem { CanCopyPlugin: true, CanManage: true, Installed: { } package } })
+            await OfferSystemPluginAsync(package);
+    }
+
+    private async Task OfferSystemPluginAsync(LibraryPackage package)
+    {
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        var install = new Button { Content = "Install for all users", Classes = { "primary" } };
+        var dialog = new Window
+        {
+            Title = "Synthmesc VST3", Width = 440, SizeToContent = SizeToContent.Height,
+            CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Avalonia.Thickness(20), Spacing = 20,
+                Children =
+                {
+                    new TextBlock { TextWrapping = TextWrapping.Wrap, Text =
+                        "FL Studio and some other hosts scan the system VST3 folder. Close your DAW before installing. " +
+                        "Windows may ask for administrator approval. The shared copy stays installed if you uninstall your user copy." },
+                    new StackPanel { Classes = { "buttonLabel" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+                        Children = { cancel, install } }
+                }
+            }
+        };
+        cancel.Click += (_, _) => dialog.Close();
+        install.Click += (_, _) => dialog.Close(true);
+        if (!await dialog.ShowDialog<bool>(this)) return;
+        try
+        {
+            // Let Explorer handle permission and overwrite prompts on the UI thread.
+            Program.Library.InstallSystemPlugin(package, (source, target) =>
+                Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(source, target,
+                    Microsoft.VisualBasic.FileIO.UIOption.AllDialogs, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException));
+            ShowStatus("System VST3 installed. Rescan plug-ins in your DAW.");
+        }
+        catch (OperationCanceledException) { ShowStatus("System VST3 copy cancelled. Check the system folder before rescanning."); }
+        catch (Exception error) { ShowStatus("Could not install the system VST3. " + error.Message); }
+    }
+
     private async void UninstallClicked(object? sender, RoutedEventArgs args)
     {
         if (sender is not MenuItem { DataContext: LibraryItem { Installed: { } package, CanManage: true } item }) return;
@@ -469,7 +517,9 @@ public partial class LibraryWindow : Window
         var status = new TextBlock
         {
             Text = $"Remove all versions of {item.Name} installed by Central? " +
-                "This deletes files in those installation folders. Projects saved elsewhere and licenses are kept.",
+                "This deletes files in those installation folders. Projects saved elsewhere and licenses are kept." +
+                (item.PluginOnly && Program.Library.SystemPluginInstalled
+                    ? $" Remove the shared copy separately at {Program.Library.PluginLocation}." : ""),
             TextWrapping = TextWrapping.Wrap
         };
         var dialog = new Window
@@ -630,6 +680,7 @@ public partial class LibraryWindow : Window
             }
             if (notice != null) ShowStatus(notice);
             else if (Navigation.SelectedIndex == 2 && !EmptyLibrary.IsVisible) ShowStatus(item.Name + (item.HasUpdate ? " updated." : " installed."));
+            if (item.PluginOnly) await OfferSystemPluginAsync(package);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
