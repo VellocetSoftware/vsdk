@@ -45,12 +45,8 @@ namespace Vellocet.Sdk.Editor.Maps
         private static readonly Quaternion DefaultDirectionalLightRotation = Quaternion.Euler(50f, -30f, 0f);
         private static readonly Dictionary<Type, MethodInfo> BuildNavMeshMethodCache = new();
         private static readonly Dictionary<Type, PropertyInfo> NavMeshDataPropertyCache = new();
-        private static MethodInfo _occlusionComputeMethod;
-        private static bool _occlusionComputeMethodResolved;
         private static Type _navMeshSurfaceType;
         private static bool _navMeshSurfaceTypeResolved;
-        private static PropertyInfo _occlusionCullingSettingsProperty;
-        private static bool _occlusionCullingSettingsPropertyResolved;
 
         public static bool TryGetContext(Scene scene, out MapSceneContext context)
         {
@@ -273,14 +269,6 @@ namespace Vellocet.Sdk.Editor.Maps
             return EvaluateLightingState();
         }
 
-        public static BakeState GetOcclusionState(Scene scene)
-        {
-            if (!scene.IsValid())
-                return BakeState.Missing;
-
-            return EvaluateOcclusionState();
-        }
-
         public static bool HasBakedLighting()
         {
             var lightingData = Lightmapping.lightingDataAsset;
@@ -289,14 +277,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
             var path = AssetDatabase.GetAssetPath(lightingData);
             return !string.IsNullOrWhiteSpace(path);
-        }
-
-        public static bool HasBakedOcclusion()
-        {
-            // RendererScene's live PVS size can still be zero immediately after a batch scene load.
-            // The persisted scene reference is authoritative for bake completion and reloads.
-            var data = GetOcclusionData();
-            return data && EditorUtility.IsPersistent(data) && File.Exists(AssetDatabase.GetAssetPath(data));
         }
 
         public static bool HasBakedNavMesh(Scene scene)
@@ -321,36 +301,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
             var context = EnsureSceneContract(scene, true, out _);
             return SetNavigationData(context.NavigationSurface, navMeshData);
-        }
-
-        public static Object GetOcclusionData()
-        {
-            var settings = GetOcclusionCullingSettings();
-            if (!settings)
-                return null;
-
-            var property = new SerializedObject(settings).FindProperty("m_OcclusionCullingData");
-            return property is { propertyType: SerializedPropertyType.ObjectReference } &&
-                   property.objectReferenceValue
-                ? property.objectReferenceValue
-                : null;
-        }
-
-        public static bool SetOcclusionData(Object occlusionData)
-        {
-            var settings = GetOcclusionCullingSettings();
-            if (!settings || !occlusionData)
-                return false;
-
-            var serialized = new SerializedObject(settings);
-            var property = serialized.FindProperty("m_OcclusionCullingData");
-            if (property is not { propertyType: SerializedPropertyType.ObjectReference })
-                return false;
-
-            property.objectReferenceValue = occlusionData;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(settings);
-            return true;
         }
 
         public static bool BakeNavigation(Scene scene, out string message)
@@ -486,105 +436,6 @@ namespace Vellocet.Sdk.Editor.Maps
             {
                 message = $"Could not prepare lighting bake output folder '{sceneDataAssetPath}': {ex.Message}";
                 return false;
-            }
-        }
-
-        public static bool BakeOcclusion(Scene scene, out string message)
-        {
-            EnsureSceneContract(scene, true, out _);
-            var method = GetOcclusionComputeMethod();
-            if (method == null)
-            {
-                message = "Occlusion bake is not available in this Unity editor version.";
-                return false;
-            }
-
-            GameObject bakeVolume = null;
-            var rendererMaterials = new List<(MeshRenderer Renderer, Material[] Materials)>();
-            var emptyMeshFlags = new List<(GameObject Host, StaticEditorFlags Flags)>();
-            try
-            {
-                // Unity renders extra material slots using the last submesh, but Umbra indexes each
-                // slot as a distinct submesh. Limit only its bake input, then restore every visual pass.
-                foreach (var renderer in MapSceneTraversalUtility.GetComponents<MeshRenderer>(scene, true))
-                {
-                    var mesh = renderer.GetComponent<MeshFilter>()?.sharedMesh;
-                    if (!mesh || mesh.vertexCount == 0 || mesh.subMeshCount == 0 ||
-                        !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Position))
-                    {
-                        // Empty imported sections may contain only UVs. Umbra still requests positions
-                        // for static renderers and asserts when copying that absent vertex channel.
-                        var flags = GameObjectUtility.GetStaticEditorFlags(renderer.gameObject);
-                        if (flags != 0)
-                        {
-                            emptyMeshFlags.Add((renderer.gameObject, flags));
-                            GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, 0);
-                        }
-                        continue;
-                    }
-                    var materials = renderer.sharedMaterials;
-                    if (materials.Length <= mesh.subMeshCount) continue;
-                    rendererMaterials.Add((renderer, materials));
-                    renderer.sharedMaterials = materials.Take(mesh.subMeshCount).ToArray();
-                }
-
-                // Nodraw can leave only a flat floor. Unity's automatic view volume then has zero height.
-                if (!MapSceneTraversalUtility.GetComponents<OcclusionArea>(scene, false).Any() &&
-                    !MapSceneTraversalUtility.GetComponents<Terrain>(scene, false).Any())
-                {
-                    var renderers = MapSceneTraversalUtility.GetComponents<Renderer>(scene, false)
-                        .Where(renderer => renderer.enabled && (GameObjectUtility.GetStaticEditorFlags(renderer.gameObject) &
-                            (StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic)) != 0).ToArray();
-                    if (renderers.Length > 0)
-                    {
-                        var bounds = renderers[0].bounds;
-                        foreach (var renderer in renderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
-                        if (bounds.size.x == 0 || bounds.size.y == 0 || bounds.size.z == 0)
-                        {
-                            bounds.Expand(2 * Mathf.Max(1, StaticOcclusionCulling.smallestOccluder));
-                            bakeVolume = new GameObject("Occlusion bake bounds");
-                            SceneManager.MoveGameObjectToScene(bakeVolume, scene);
-                            var area = bakeVolume.AddComponent<OcclusionArea>();
-                            area.center = bounds.center; area.size = bounds.size;
-                        }
-                    }
-                }
-                string loggedError = null;
-                Application.LogCallback captureError = (text, _, type) =>
-                {
-                    if (type is LogType.Error or LogType.Exception or LogType.Assert)
-                        loggedError ??= text;
-                };
-                object outcome;
-                Application.logMessageReceived += captureError;
-                try { outcome = method.Invoke(null, null); }
-                finally { Application.logMessageReceived -= captureError; }
-                if (loggedError != null)
-                {
-                    message = "Occlusion baker reported an error: " + loggedError;
-                    return false;
-                }
-                if (outcome is false)
-                {
-                    message = "Occlusion bake failed. Check the static geometry and bake bounds.";
-                    return false;
-                }
-                EditorSceneManager.MarkSceneDirty(scene);
-                message = "Occlusion bake completed.";
-                return true;
-            }
-            catch (Exception ex)
-            {
-                message = $"Occlusion bake failed: {ex.InnerException?.Message ?? ex.Message}";
-                return false;
-            }
-            finally
-            {
-                foreach (var (renderer, materials) in rendererMaterials)
-                    if (renderer) renderer.sharedMaterials = materials;
-                foreach (var (host, flags) in emptyMeshFlags)
-                    if (host) GameObjectUtility.SetStaticEditorFlags(host, flags);
-                if (bakeVolume) Object.DestroyImmediate(bakeVolume);
             }
         }
 
@@ -1064,21 +915,6 @@ namespace Vellocet.Sdk.Editor.Maps
             return HasBakedLighting() ? BakeState.Ready : BakeState.Missing;
         }
 
-        private static BakeState EvaluateOcclusionState()
-        {
-            return HasBakedOcclusion() ? BakeState.Ready : BakeState.Missing;
-        }
-
-        private static MethodInfo GetOcclusionComputeMethod()
-        {
-            if (_occlusionComputeMethodResolved)
-                return _occlusionComputeMethod;
-
-            _occlusionComputeMethod = typeof(StaticOcclusionCulling).GetMethod("Compute");
-            _occlusionComputeMethodResolved = true;
-            return _occlusionComputeMethod;
-        }
-
         private static PropertyInfo GetNavMeshDataProperty(Type surfaceType)
         {
             if (surfaceType == null)
@@ -1130,26 +966,6 @@ namespace Vellocet.Sdk.Editor.Maps
             catch
             {
                 return false;
-            }
-        }
-
-        private static Object GetOcclusionCullingSettings()
-        {
-            if (!_occlusionCullingSettingsPropertyResolved)
-            {
-                _occlusionCullingSettingsProperty = typeof(StaticOcclusionCulling).GetProperty(
-                    "occlusionCullingSettings",
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
-                _occlusionCullingSettingsPropertyResolved = true;
-            }
-
-            try
-            {
-                return _occlusionCullingSettingsProperty?.GetValue(null, null) as Object;
-            }
-            catch
-            {
-                return null;
             }
         }
 

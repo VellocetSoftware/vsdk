@@ -18,11 +18,6 @@ namespace Vellocet.Sdk.Editor.Maps
 {
     internal static class MapRendererOptimizationUtility
     {
-        private static readonly StaticEditorFlags NormalizedStaticFlags =
-            StaticEditorFlags.BatchingStatic |
-            StaticEditorFlags.OccluderStatic |
-            StaticEditorFlags.OccludeeStatic;
-
         internal static bool Optimize(Scene scene, out string message)
         {
             message = string.Empty;
@@ -149,16 +144,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     changed = true;
                 }
 
-                var currentFlags = GameObjectUtility.GetStaticEditorFlags(renderer.gameObject);
-                var desiredFlags = triggerVolume
-                    ? (currentFlags | StaticEditorFlags.OccludeeStatic) & ~StaticEditorFlags.OccluderStatic
-                    : currentFlags | NormalizedStaticFlags;
-                if (currentFlags != desiredFlags)
-                {
-                    GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, desiredFlags);
-                    summary.StaticFlagsNormalized++;
-                    changed = true;
-                }
             }
 
             if (renderer.gameObject.isStatic &&
@@ -272,7 +257,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 DynamicStaticFlagsCleared = 0;
                 DynamicStaticShadowCastersCleared = 0;
                 StaticShadowCastersEnabled = 0;
-                StaticFlagsNormalized = 0;
                 MotionVectorsDisabled = 0;
                 FxShadowsDisabled = 0;
                 FxProbeUsageNormalized = 0;
@@ -282,7 +266,6 @@ namespace Vellocet.Sdk.Editor.Maps
             internal int DynamicStaticFlagsCleared;
             internal int DynamicStaticShadowCastersCleared;
             internal int StaticShadowCastersEnabled;
-            internal int StaticFlagsNormalized;
             internal int MotionVectorsDisabled;
             internal int FxShadowsDisabled;
             internal int FxProbeUsageNormalized;
@@ -294,7 +277,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     $"{DynamicStaticFlagsCleared} dynamic static-flag cleanup(s), " +
                     $"{DynamicStaticShadowCastersCleared} dynamic static-shadow cleanup(s), " +
                     $"{StaticShadowCastersEnabled} static shadow caster(s) enabled, " +
-                    $"{StaticFlagsNormalized} static-flag normalization(s), " +
                     $"{MotionVectorsDisabled} motion-vector optimization(s), " +
                     $"{FxShadowsDisabled} FX shadow cleanup change(s), " +
                     $"{FxProbeUsageNormalized} FX probe cleanup change(s).";

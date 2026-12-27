@@ -16,7 +16,7 @@ namespace Vellocet.Sdk.Tests.Editor
     {
         [TestCase(PrimitiveType.Cube)]
         [TestCase(PrimitiveType.Plane)]
-        public void NavigationAndOcclusionBakes_PersistAcrossSceneReload(PrimitiveType primitive)
+        public void NavigationBake_PersistsAcrossSceneReload(PrimitiveType primitive)
         {
             var setup = EditorSceneManager.GetSceneManagerSetup();
             var folder = AssetDatabase.GenerateUniqueAssetPath("Assets/VertexNavBakeCheck");
@@ -37,7 +37,6 @@ namespace Vellocet.Sdk.Tests.Editor
                 }
                 floor.transform.localScale = primitive == PrimitiveType.Plane ? new Vector3(1.2f, 1, 1.2f) : new Vector3(12, .2f, 12);
                 floor.transform.position = primitive == PrimitiveType.Plane ? new Vector3(0, 1.8288f, 0) : new Vector3(0, -.1f, 0);
-                GameObjectUtility.SetStaticEditorFlags(floor, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
                 SceneManager.MoveGameObjectToScene(floor, scene);
                 Assert.That(EditorSceneManager.SaveScene(scene, folder + "/Map.unity"), Is.True);
                 Assert.That(MapSceneUtility.BakeNavigation(scene, out var error), Is.True, error);
@@ -45,15 +44,10 @@ namespace Vellocet.Sdk.Tests.Editor
                 Assert.That(data, Is.Not.Null);
                 Assert.That(EditorUtility.IsPersistent(data), Is.True, "An in-memory NavMesh disappears when the compiler closes its scene.");
                 var path = AssetDatabase.GetAssetPath(data);
-                Assert.That(MapSceneUtility.BakeOcclusion(scene, out error), Is.True, error);
-                Assert.That(MapSceneUtility.HasBakedOcclusion(), Is.True);
-                Assert.That(scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<OcclusionArea>()), Is.Empty,
-                    "Temporary bake bounds must not add objects to the saved map.");
                 Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 scene = EditorSceneManager.OpenScene(folder + "/Map.unity", OpenSceneMode.Single);
                 Assert.That(AssetDatabase.GetAssetPath(MapSceneUtility.GetNavigationData(scene)), Is.EqualTo(path));
-                Assert.That(MapSceneUtility.HasBakedOcclusion(), Is.True, "Validation uses the persisted occlusion artifact after a batch scene reload.");
             }
             finally
             {

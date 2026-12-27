@@ -77,7 +77,7 @@ namespace Vellocet.Sdk.Tests.Editor
             {
                 var field = VertexEntityCatalogExporter.Create().Entities.Single(item => item.Id == "env_particle").Properties.Single(item => item.Id == "effect");
                 Assert.That(field.AssetRole, Is.EqualTo("effect"));
-                GameObjectUtility.SetStaticEditorFlags(source, StaticEditorFlags.OccluderStatic | StaticEditorFlags.ContributeGI);
+                GameObjectUtility.SetStaticEditorFlags(source, StaticEditorFlags.ContributeGI);
                 var entity = Entity("Effect", "env_particle", new(2, 4, 6));
                 source.transform.localScale = new Vector3(.5f, 2, 3);
                 entity.Entity.Properties = new[] { new EntityPropertyValue { Id = "effect", Value = "asset:test/effect" },
@@ -170,7 +170,6 @@ namespace Vellocet.Sdk.Tests.Editor
             var policy = VertexBakePolicy.Create();
             policy.Validate(); VertexBakePolicy.Validate(policy);
             Assert.That(policy.Settings.Single(s => s.Name == "spatial.MaxDepth").Value, Is.EqualTo("8"));
-            Assert.That(policy.Settings.Single(s => s.Name == "occlusion.smallestHole").Value, Is.EqualTo("0.25"));
             foreach (var choice in new[] { "None", "Low", "Medium", "High" })
             {
                 var map = MapAsset.Deserialize(new MapAsset { MapId = Guid.NewGuid(), MetersPerUnit = 1, LightmapBake = choice }.Serialize());
@@ -178,29 +177,6 @@ namespace Vellocet.Sdk.Tests.Editor
                 Assert.DoesNotThrow(() => VertexBakePolicy.Quality(choice));
             }
             Assert.That(VertexBakePolicy.Lightmaps(new MapAsset(), policy), Is.EqualTo(policy.DefaultLightmaps));
-            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            var scales = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MeshRenderer>(true)).ToDictionary(r => r, r => r.scaleInLightmap);
-            var occlusion = (StaticOcclusionCulling.smallestHole, StaticOcclusionCulling.smallestOccluder, StaticOcclusionCulling.backfaceThreshold);
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            try
-            {
-                const float authoredScale = 3;
-                cube.GetComponent<MeshRenderer>().scaleInLightmap = authoredScale;
-                StaticOcclusionCulling.smallestHole = 7;
-                VertexBakePolicy.Apply(scene, policy);
-                Assert.That(cube.GetComponent<MeshRenderer>().scaleInLightmap, Is.EqualTo(authoredScale));
-                Assert.That(StaticOcclusionCulling.smallestHole, Is.EqualTo(.25f));
-                Assert.That(StaticOcclusionCulling.smallestOccluder, Is.EqualTo(5));
-                Assert.That(StaticOcclusionCulling.backfaceThreshold, Is.EqualTo(100));
-            }
-            finally
-            {
-                Object.DestroyImmediate(cube);
-                foreach (var pair in scales) if (pair.Key) pair.Key.scaleInLightmap = pair.Value;
-                StaticOcclusionCulling.smallestHole = occlusion.Item1;
-                StaticOcclusionCulling.smallestOccluder = occlusion.Item2;
-                StaticOcclusionCulling.backfaceThreshold = occlusion.Item3;
-            }
             policy.Settings[0].Value = "changed";
             Assert.Throws<InvalidDataException>(() => VertexBakePolicy.Validate(policy));
             var catalog = VertexEntityCatalogExporter.Create();

@@ -474,19 +474,6 @@ namespace Vellocet.Sdk.Editor.Maps
             {
                 session.Log($"lightmapping-cancel-warning: {ex.Message}");
             }
-
-            try
-            {
-                if (StaticOcclusionCulling.isRunning)
-                {
-                    StaticOcclusionCulling.Cancel();
-                    session.Log("Canceled active occlusion bake task before scene switch.");
-                }
-            }
-            catch (Exception ex)
-            {
-                session.Log($"occlusion-cancel-warning: {ex.Message}");
-            }
         }
 
         private static string ReadSdkVersion()
@@ -571,8 +558,6 @@ namespace Vellocet.Sdk.Editor.Maps
         public sealed class CompileOptions
         {
             public Vertex.Contracts.GameBakePolicy BakePolicy { get; set; }
-            internal float BaseMapSmallestHole { get; set; }
-            internal float SmallestOccluder { get; set; }
             public MapLightmapQuality LightmapQuality { get; set; } = MapLightmapQuality.Medium;
             public bool RequireNonDevelopmentBuild { get; set; }
             public bool SkipLightingBake { get; set; }

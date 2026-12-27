@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using Vellocet.Framework.Runtime.Spatial;
 using Vertex.Contracts;
 
@@ -16,10 +15,7 @@ namespace Vellocet.Sdk.Editor.Maps
     {
         public static GameBakePolicy Create()
         {
-            var settings = new List<BakeSetting>
-            {
-                Setting("occlusion.smallestOccluder", 5), Setting("occlusion.smallestHole", .25), Setting("occlusion.backfaceThreshold", 100)
-            };
+            var settings = new List<BakeSetting>();
             var spatial = SdkGame.Current.SpatialBakeSettings.Sanitize();
             foreach (var field in typeof(SpatialOctreeBakeSettings).GetFields())
             {
@@ -60,7 +56,7 @@ namespace Vellocet.Sdk.Editor.Maps
         public static void Validate(GameBakePolicy policy)
         {
             if (policy == null || !policy.Serialize().SequenceEqual(Create().Serialize()))
-                throw new InvalidDataException("The game's bake policy differs from the installed Vellocet SDK. Re-export/reload the game profile; occlusion, spatialization and lightmap values cannot be changed by map authors.");
+                throw new InvalidDataException("The game's bake policy differs from the installed Vellocet SDK. Re-export/reload the game profile; spatialization and lightmap values cannot be changed by map authors.");
         }
 
         public static string Lightmaps(MapAsset map, GameBakePolicy policy) => map.LightmapBake ?? policy.DefaultLightmaps;
@@ -69,21 +65,6 @@ namespace Vellocet.Sdk.Editor.Maps
             "Low" => MapLightmapQuality.Low, "Medium" or "None" => MapLightmapQuality.Medium,
             "High" => MapLightmapQuality.High, _ => throw new InvalidDataException("Unknown lightmap bake option.")
         };
-
-        public static void Apply(Scene scene, GameBakePolicy policy)
-        {
-            Validate(policy);
-            var values = policy.Settings.ToDictionary(value => value.Name, value => value.Value);
-            var previous = SceneManager.GetActiveScene();
-            try
-            {
-                SceneManager.SetActiveScene(scene);
-                StaticOcclusionCulling.smallestOccluder = float.Parse(values["occlusion.smallestOccluder"], CultureInfo.InvariantCulture);
-                StaticOcclusionCulling.smallestHole = float.Parse(values["occlusion.smallestHole"], CultureInfo.InvariantCulture);
-                StaticOcclusionCulling.backfaceThreshold = float.Parse(values["occlusion.backfaceThreshold"], CultureInfo.InvariantCulture);
-            }
-            finally { if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous); }
-        }
 
         private static BakeSetting Setting(string name, object value) => new() { Name = name, Value = Convert.ToString(value, CultureInfo.InvariantCulture) };
         private static string Reference(UnityEngine.Object value) => !value ? "null" :

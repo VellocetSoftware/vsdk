@@ -234,7 +234,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
         private static bool IsBakeArtifact(string fileName, string sceneName) =>
             IsLightingArtifact(fileName, sceneName) ||
-            string.Equals(fileName, "OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase) ||
             fileName.StartsWith("NavMesh", StringComparison.OrdinalIgnoreCase);
 
         internal static bool IsLightingArtifact(string fileName, string sceneName) =>

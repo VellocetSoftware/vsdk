@@ -47,8 +47,7 @@ namespace Vellocet.Sdk.Editor.Maps
         {
             foreach (var transform in root.GetComponentsInChildren<Transform>(true))
                 GameObjectUtility.SetStaticEditorFlags(transform.gameObject, movable ? 0 :
-                    StaticEditorFlags.ContributeGI | StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic |
-                    StaticEditorFlags.OccludeeStatic | StaticEditorFlags.ReflectionProbeStatic);
+                    StaticEditorFlags.ContributeGI | StaticEditorFlags.ReflectionProbeStatic);
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {
                 renderer.staticShadowCaster = !movable;

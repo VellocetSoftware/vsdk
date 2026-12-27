@@ -55,7 +55,7 @@ namespace Vellocet.Sdk.Editor.Maps
             map = AssetDatabase.LoadAssetAtPath<MapDefinition>(definitionPath) ??
                   throw new InvalidOperationException("The map definition was removed during source validation.");
             options ??= new MapCompiler.CompileOptions();
-            if (Lightmapping.isRunning || StaticOcclusionCulling.isRunning || EditorApplication.isCompiling)
+            if (Lightmapping.isRunning || EditorApplication.isCompiling)
                 throw new InvalidOperationException("Wait for the Editor and any active bake to finish.");
             if (Enumerable.Range(0, SceneManager.sceneCount).Any(i => SceneManager.GetSceneAt(i).isDirty))
                 throw new InvalidOperationException("Save the open scenes before compiling a map.");
@@ -94,8 +94,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     backup.CopyLighting(scenePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(scenePath));
                 File.WriteAllText(scenePath + ".meta", "fileFormatVersion: 2\nguid: " + sceneGuid + "\n");
-                options.BaseMapSmallestHole = map.smallestHole;
-                options.SmallestOccluder = map.smallestOccluder;
                 options.SyncBakedArtifactsToAuthoring = false; // Bakes belong to the compiled scene only.
                 if (options.RequireNonDevelopmentBuild) EditorUserBuildSettings.development = false;
                 var result = MapCompiler.Compile(AssetDatabase.LoadAssetAtPath<SceneAsset>(sourceScenePath), map.id, map.id,

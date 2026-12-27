@@ -31,7 +31,6 @@ namespace Vellocet.Sdk.Editor.Maps
         private string ProbeVolumeBakingSetPath { get; set; }
         private LightmapsMode LightmapsMode { get; set; }
         private LightmapSlot[] Lightmaps { get; set; } = Array.Empty<LightmapSlot>();
-        private string OcclusionDataPath { get; set; }
         private string NavigationDataPath { get; set; }
         private Dictionary<string, LightmapBakeRecord> Renderers { get; set; } = new();
         private Dictionary<string, LightmapBakeRecord> Terrains { get; set; } = new();
@@ -83,8 +82,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     AssetDatabase.GetAssetPath(MapProbeVolumeUtility.GetBakedData(compiledScene)), assetMap),
                 LightmapsMode = LightmapSettings.lightmapsMode,
                 Lightmaps = CaptureLightmaps(assetMap),
-                OcclusionDataPath = MapAssetPath(AssetDatabase.GetAssetPath(MapSceneUtility.GetOcclusionData()),
-                    assetMap),
                 NavigationDataPath = MapAssetPath(AssetDatabase.GetAssetPath(
                     MapSceneUtility.GetNavigationData(compiledScene)), assetMap),
                 Renderers = CaptureRenderers(compiledScene),
@@ -134,12 +131,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     marker.SetBakedPrefabLightSlots(BakedPrefabLights.GetValueOrDefault(marker.Guid));
                 if (!string.IsNullOrWhiteSpace(ProbeVolumeBakingSetPath))
                     MapProbeVolumeUtility.ApplyBakedData(authoringScene, ProbeVolumeBakingSetPath);
-            }
-
-            if (options.ApplyOcclusion)
-            {
-                var occlusionData = LoadAsset<Object>(OcclusionDataPath);
-                summary.OcclusionDataApplied = occlusionData && MapSceneUtility.SetOcclusionData(occlusionData);
             }
 
             if (options.ApplyNavigation)
@@ -324,7 +315,6 @@ namespace Vellocet.Sdk.Editor.Maps
         {
             internal bool LightingDataApplied { get; set; }
             internal int LightmapSlotsApplied { get; set; }
-            internal bool OcclusionDataApplied { get; set; }
             internal bool NavigationApplied { get; set; }
             internal int RenderersApplied { get; set; }
             internal int TerrainsApplied { get; set; }
@@ -334,9 +324,8 @@ namespace Vellocet.Sdk.Editor.Maps
             {
                 var lighting = LightingDataApplied ? $"{lightmapCount} lightmap slot(s)" : "no lighting data";
                 var navigation = NavigationApplied ? "navmesh" : "no navmesh";
-                var occlusion = OcclusionDataApplied ? "occlusion" : "no occlusion";
                 return
-                    $"Applied compiled bake artifacts to the authoring scene ({lighting}, {navigation}, {occlusion}; " +
+                    $"Applied compiled bake artifacts to the authoring scene ({lighting}, {navigation}). " +
                     $"{RenderersApplied} renderer(s), {TerrainsApplied} terrain(s), " +
                     $"{ReflectionProbesApplied} reflection probe(s); " +
                     $"{mirror.Copied} artifact file(s) copied, {mirror.Relocated} payload(s) moved to shared storage, {mirror.Deleted} stale metadata removed).";
@@ -358,19 +347,17 @@ namespace Vellocet.Sdk.Editor.Maps
 
         internal readonly struct ApplyOptions
         {
-            internal static ApplyOptions All => new(true, true, true);
-            internal static ApplyOptions LightingOnly => new(true, false, false);
+            internal static ApplyOptions All => new(true, true);
+            internal static ApplyOptions LightingOnly => new(true, false);
 
-            private ApplyOptions(bool applyLighting, bool applyNavigation, bool applyOcclusion)
+            private ApplyOptions(bool applyLighting, bool applyNavigation)
             {
                 ApplyLighting = applyLighting;
                 ApplyNavigation = applyNavigation;
-                ApplyOcclusion = applyOcclusion;
             }
 
             internal bool ApplyLighting { get; }
             internal bool ApplyNavigation { get; }
-            internal bool ApplyOcclusion { get; }
         }
 
         private readonly struct LightmapSlot

@@ -338,7 +338,7 @@ namespace Vellocet.Sdk.Editor.Entities
             return new MapRenderSettings { Disabled = !renderer.enabled, ShadowCasting = renderer.shadowCastingMode.ToString(),
                 LightmapScale = renderer.scaleInLightmap,
                 ReceiveShadows = renderer.receiveShadows, StaticShadowCaster = renderer.staticShadowCaster, ReceiveGI = renderer.receiveGI.ToString(),
-                ContributeGI = flags.HasFlag(StaticEditorFlags.ContributeGI), Occluder = flags.HasFlag(StaticEditorFlags.OccluderStatic), Occludee = flags.HasFlag(StaticEditorFlags.OccludeeStatic) };
+                ContributeGI = flags.HasFlag(StaticEditorFlags.ContributeGI) };
         }
 
         public static MapCollider Collider(Collider collider, Func<Object, string> key)

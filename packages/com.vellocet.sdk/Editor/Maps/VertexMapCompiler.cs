@@ -206,7 +206,6 @@ namespace Vellocet.Sdk.Editor.Maps
         {
             var lightmaps = VertexBakePolicy.Lightmaps(map, context.Job.Game.Baking);
             context.Policy = "vellocet-sdk/vertex-compile-v1/" + context.Job.Profile;
-            // Only lightmap baking is optional. Occlusion and spatialization always use the game policy.
             EditorUserBuildSettings.development = false;
             var sourcePath = UnityBuildProtocol.AssetRoot + "/Source/" + context.Job.RuntimeMapId + ".unity";
             var outputPath = UnityBuildProtocol.AssetRoot + "/Output/" + context.Job.RuntimeMapId + ".unity";
@@ -230,11 +229,10 @@ namespace Vellocet.Sdk.Editor.Maps
             if (result.Receipt != null)
                 File.WriteAllText(context.PathFor("VertexJob/sdk-receipt.json"), JsonUtility.ToJson(result.Receipt, true));
             if (!result.Success) throw new InvalidDataException(result.Error ?? "The SDK compiler did not complete.");
-            context.Report(context.Job.Package ? .63 : .94, "Checking required navigation, lighting and occlusion artifacts…");
+            context.Report(context.Job.Package ? .63 : .94, "Checking required navigation and lighting artifacts…");
             var scene = EditorSceneManager.OpenScene(outputPath, OpenSceneMode.Single);
             if (!MapSceneUtility.HasBakedNavMesh(scene)) throw new InvalidDataException("Navigation bake produced no NavMesh data. Check the walkable geometry.");
             if (lightmaps != "None" && !MapSceneUtility.HasBakedLighting()) throw new InvalidDataException("Lighting bake produced no lighting data. Check the Unity build log and lighting setup.");
-            if (!MapSceneUtility.HasBakedOcclusion()) throw new InvalidDataException("Occlusion bake produced no culling data. Check the map's static geometry and bounds.");
             if (result.Receipt.passes.Any(pass => pass.status != "ok")) throw new InvalidDataException("An SDK compilation pass failed.");
             var package = context.Job.Package ? VertexMapPackaging.Package(context, result,
                 ResourceRequirements?.Invoke(resources) ?? Array.Empty<string>()) : null;

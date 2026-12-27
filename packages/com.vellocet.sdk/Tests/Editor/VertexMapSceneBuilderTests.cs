@@ -59,7 +59,7 @@ namespace Vellocet.Sdk.Tests.Editor
         }
 
         [Test]
-        public void BakePolicyPreservesBrushAndModelLightmapScales()
+        public void SceneBuilderPreservesBrushAndModelLightmapScales()
         {
             var source = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var prefab = PrefabUtility.SaveAsPrefabAsset(source, _folder + "/Backdrop.prefab");
@@ -80,7 +80,6 @@ namespace Vellocet.Sdk.Tests.Editor
             _map.Containers = new[] { model };
             using var built = Vertex.Unity.Editor.VertexMapBuilder.Build(_map, (_, _) => null, _ => prefab);
             VertexMapPolicy.Apply(_map, built.Root);
-            VertexBakePolicy.Apply(built.Root.scene, VertexBakePolicy.Create());
 
             var identities = built.Root.GetComponentsInChildren<VertexObjectIdentity>(true);
             var brush = identities.Single(item => item.ObjectId == _map.Objects[0].Id).GetComponent<MeshRenderer>();
@@ -140,7 +139,7 @@ namespace Vellocet.Sdk.Tests.Editor
             sun.intensity = 2.75f;
             RenderSettings.fog = true; RenderSettings.fogDensity = .123f;
             RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = Color.cyan;
-            var lighting = new LightingSettings { bakedGI = false, realtimeGI = false };
+            var lighting = new LightingSettings { bakedGI = false };
             var lightingPath = _folder + "/Lighting.asset";
             AssetDatabase.CreateAsset(lighting, lightingPath);
             Lightmapping.lightingSettings = lighting;

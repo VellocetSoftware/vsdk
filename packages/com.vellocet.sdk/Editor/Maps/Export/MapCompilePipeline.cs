@@ -160,11 +160,7 @@ namespace Vellocet.Sdk.Editor.Maps
                     MapSceneUtility.UnpackPrefabInstances(ctx.Scene);
                     var sceneContext = MapSceneUtility.EnsureSceneContract(ctx.Scene, true, out var summary);
                     MapPlayableBoundsBaker.Bake(ctx.Scene);
-                    if (ctx.Options?.BakePolicy != null) VertexBakePolicy.Apply(ctx.Scene, ctx.Options.BakePolicy);
-                    if (ctx.Receipt.contentKind == MapCompilationReceipt.BaseContentKind && ctx.Options?.BaseMapSmallestHole > 0)
-                        StaticOcclusionCulling.smallestHole = ctx.Options.BaseMapSmallestHole;
-                    if (ctx.Receipt.contentKind == MapCompilationReceipt.BaseContentKind && ctx.Options?.SmallestOccluder > 0)
-                        StaticOcclusionCulling.smallestOccluder = ctx.Options.SmallestOccluder;
+                    if (ctx.Options?.BakePolicy != null) VertexBakePolicy.Validate(ctx.Options.BakePolicy);
                     if (!sceneContext.IsSceneContractSatisfied)
                         return MapCompilePassResult.Fail(
                             $"Map scene contract is incomplete after auto-setup: {MapSceneUtility.DescribeContract(sceneContext)}.");
@@ -319,14 +315,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     var bakedPrefabLights = MapPrefabLighting.Complete(prefabLights);
                     return MapCompilePassResult.Pass($"{message} Baked {bakedPrefabLights} prefab light(s).");
                 });
-
-            yield return new DelegateMapCompilePass(
-                "bake-occlusion",
-                0.86f,
-                "Baking occlusion culling.",
-                ctx => MapSceneUtility.BakeOcclusion(ctx.Scene, out var message)
-                    ? MapCompilePassResult.Pass(message)
-                    : MapCompilePassResult.Fail(message));
 
             if (context.Options?.FinalizeLegacyGeometry ?? true)
             {

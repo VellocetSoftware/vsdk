@@ -105,7 +105,7 @@ namespace Vellocet.Sdk.Editor.Tests
                 material.SetColor("_BaseColor", Color.red);
                 cube.GetComponent<Renderer>().sharedMaterial = material;
                 GameObjectUtility.SetStaticEditorFlags(cube, StaticEditorFlags.ReflectionProbeStatic);
-                var settings = new LightingSettings { bakedGI = false, realtimeGI = false };
+                var settings = new LightingSettings { bakedGI = false };
                 AssetDatabase.CreateAsset(settings, folder + "/LightingSettings.asset");
                 Lightmapping.lightingSettings = settings;
                 RenderSettings.skybox = null;

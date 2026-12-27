@@ -45,7 +45,6 @@ namespace Vellocet.Sdk.Editor.Maps
         private const long MaximumProbeVolumeAssetBytes = 1024L * 1024L * 1024L;
         private const long MaximumProbeVolumeBytesTotal = 2L * MaximumProbeVolumeAssetBytes;
         private const int MaximumSerializedArrayElements = 65536;
-        private const int MaximumOcclusionDataBytes = 8 * 1024 * 1024;
         private const int MaximumSerializedStringCharacters = 8192;
         private const int MaximumAnimationCurveKeys = 4096;
 
@@ -84,9 +83,7 @@ namespace Vellocet.Sdk.Editor.Maps
                 return false;
             }
 
-            var budget = new AuditBudget { OcclusionDataPath = string.IsNullOrEmpty(scene.path) ? null :
-                Path.Combine(Path.GetDirectoryName(scene.path), Path.GetFileNameWithoutExtension(scene.path),
-                    "OcclusionCullingData.asset").Replace('\\', '/') };
+            var budget = new AuditBudget();
             foreach (var root in scene.GetRootGameObjects())
                 if (!TryAuditObject(root.transform, 1, budget, true, out error))
                     return false;
@@ -207,7 +204,6 @@ namespace Vellocet.Sdk.Editor.Maps
                    type == typeof(ConstantForce) || type == typeof(ConstantForce2D) ||
                    type == typeof(Light) || type == typeof(ReflectionProbe) ||
                    type == typeof(LightProbeGroup) || type == typeof(LODGroup) ||
-                   type == typeof(OcclusionArea) || type == typeof(OcclusionPortal) ||
                    type == typeof(Terrain) || type == typeof(ParticleSystem) ||
                    type == typeof(AudioSource) || type == typeof(AudioReverbZone) ||
                    type == typeof(WindZone) || type == typeof(Camera) ||
@@ -227,7 +223,7 @@ namespace Vellocet.Sdk.Editor.Maps
         }
 
         private static bool TryAuditSerializedData(Object target, string context, out string error,
-            bool allowManagedReferences = false, bool allowOcclusionData = false)
+            bool allowManagedReferences = false)
         {
             error = null;
             try
@@ -238,17 +234,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 while (property.Next(enterChildren))
                 {
                     enterChildren = true;
-                    if (allowOcclusionData && property.propertyPath == "m_PVSData" &&
-                        property.isArray && property.arrayElementType == "byte")
-                    {
-                        if (property.arraySize > MaximumOcclusionDataBytes)
-                        {
-                            error = $"Occlusion data on '{context}' exceeds its byte limit.";
-                            return false;
-                        }
-                        enterChildren = false;
-                        continue;
-                    }
                     // The typed graph validator checks these arrays together, including indices and memory budgets.
                     if (target is SpatialOctreeAsset && property.isArray && property.propertyPath is
                         "nodes" or "acousticData" or "neighborStarts" or "neighborIndices" or "neighborApertures" or
@@ -507,10 +492,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     return TryAuditSerializedData(spatial, path, out error);
                 case ScriptableObject scriptable when IsAllowedSerializedType(scriptable.GetType()):
                     return TryAuditSerializedData(scriptable, path, out error);
-                // Unity exposes baked occlusion data as Object, without a public managed asset type.
-                case Object when asset.GetType() == typeof(Object) &&
-                                 string.Equals(path, budget.OcclusionDataPath, StringComparison.Ordinal):
-                    return TryAuditSerializedData(asset, path, out error, allowOcclusionData: true);
                 default:
                     error = $"Addon depends on unsupported asset type '{asset.GetType().FullName}' at '{path}'.";
                     return false;
@@ -609,7 +590,6 @@ namespace Vellocet.Sdk.Editor.Maps
             public readonly HashSet<Texture> Textures = new();
             public readonly HashSet<TextAsset> ProbeVolumeData = new();
             public readonly HashSet<TextAsset> CountedProbeVolumeData = new();
-            public string OcclusionDataPath;
             public int Components;
             public int DependencyObjects;
             public int GameObjects;

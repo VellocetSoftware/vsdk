@@ -48,27 +48,5 @@ namespace Vellocet.Sdk.Entities.Doors
                     target.Encapsulate(point);
             }
         }
-
-        public static Vector3 PaddedSize(Bounds bounds, Transform space, float worldPadding)
-        {
-            var inverse = space.worldToLocalMatrix;
-            var padding = new Vector3(new Vector3(inverse.m00, inverse.m01, inverse.m02).magnitude,
-                new Vector3(inverse.m10, inverse.m11, inverse.m12).magnitude,
-                new Vector3(inverse.m20, inverse.m21, inverse.m22).magnitude) * (2 * worldPadding);
-            return bounds.size + padding;
-        }
-
-        public static OcclusionPortal CreatePortal(DoorMarker marker, Transform anchor, Bounds bounds)
-        {
-            if (!marker.UseOcclusionPortal)
-                return null;
-            var portalObject = new GameObject("Door occlusion");
-            portalObject.transform.SetParent(anchor, false);
-            portalObject.transform.localPosition = bounds.center;
-            portalObject.transform.localScale = PaddedSize(bounds, anchor, marker.OcclusionPadding);
-            var portal = portalObject.AddComponent<OcclusionPortal>();
-            portal.open = marker.StartOpen;
-            return portal;
-        }
     }
 }

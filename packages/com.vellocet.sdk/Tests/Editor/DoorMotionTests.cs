@@ -132,16 +132,6 @@ namespace Vellocet.Sdk.Tests.Editor
             Assert.Throws<InvalidDataException>(() => door.ValidateDoor());
         }
         [Test]
-        public void PortalPaddingStaysInWorldMetresUnderScaledModels()
-        {
-            _root.transform.localScale = new Vector3(2, 3, 4);
-            _root.transform.rotation = Quaternion.Euler(0, 35, 0);
-            var padded = DoorGeometry.PaddedSize(new Bounds(Vector3.zero, new Vector3(1, 2, 3)), _root.transform, .05f);
-            Assert.That(padded.x, Is.EqualTo(1.05f).Within(.00001f));
-            Assert.That(padded.y, Is.EqualTo(2 + .1f / 3).Within(.00001f));
-            Assert.That(padded.z, Is.EqualTo(3.025f).Within(.00001f));
-        }
-        [Test]
         public void InvalidMotionIsRejectedBeforeActivation()
         {
             var door = _root.AddComponent<RotatingDoorMarker>();

@@ -103,9 +103,6 @@ namespace Vellocet.Sdk.Entities
             Array.Resize(ref soundOverrides, soundOverrides.Length + 1);
             soundOverrides[soundOverrides.Length - 1] = new DoorSoundOverride { Action = action, Sound = sound };
         }
-        [field: Header("Occlusion")]
-        [field: SerializeField] public bool UseOcclusionPortal { get; private set; } = true;
-        [field: SerializeField, Min(0)] public float OcclusionPadding { get; private set; } = .05f;
         public bool SupportsInteraction => true;
 
         public Vector3 GetLocalOpenDirection() => MoveDirection switch
@@ -136,10 +133,9 @@ namespace Vellocet.Sdk.Entities
                 !float.IsFinite(TravelDistance) || !float.IsFinite(Duration) || Duration < 0 ||
                 !float.IsFinite(ResetDelay) || ResetDelay < -1 || !float.IsFinite(Damage) || Damage < 0 ||
                 !float.IsFinite(DamageCooldownSeconds) || DamageCooldownSeconds <= 0 ||
-                !float.IsFinite(OcclusionPadding) || OcclusionPadding < 0 || OcclusionPadding > 10 ||
                 !Finite(Pivot) || !Enum.IsDefined(typeof(LocalDirection), MoveDirection) ||
                 !Enum.IsDefined(typeof(DoorEase), OpeningEase) || !Enum.IsDefined(typeof(DoorEase), ClosingEase))
-                throw new InvalidDataException("Invalid door motion, collision, or occlusion settings: " + name);
+                throw new InvalidDataException("Invalid door motion or collision settings: " + name);
             if (this is RotatingDoorMarker rotating && (!Finite(rotating.RotationAxis) || rotating.RotationAxis.sqrMagnitude < .000001f || !float.IsFinite(rotating.Angle)))
                 throw new InvalidDataException("A rotating door needs a finite axis and angle: " + name);
             if (this is ScalingDoorMarker scaling && (!Enum.IsDefined(typeof(ScalingDoorMarker.ScaleAxis), scaling.Axis) || !float.IsFinite(scaling.TargetScale) || scaling.TargetScale < 0))
@@ -155,7 +151,6 @@ namespace Vellocet.Sdk.Entities
             "<Pivot>k__BackingField" => MotionKind != DoorMotionKind.Sliding,
             "<Duration>k__BackingField" => UseDuration,
             "<Speed>k__BackingField" => !UseDuration,
-            "<OcclusionPadding>k__BackingField" => UseOcclusionPortal,
             _ => true
         };
 #endif
