@@ -134,8 +134,8 @@
         <Button.Flyout>
           <MenuFlyout>
             <MenuItem Header="{x:Static views:LibraryItem.RevealLabel}" IsVisible="{Binding HasFiles}" Click="LocationClicked" />
-            <MenuItem Header="Show VST3 in Finder" Tag="plugin" IsVisible="{Binding CanRevealPlugin}" Click="LocationClicked" />
-            <MenuItem Header="Install system VST3…" IsVisible="{Binding CanCopyPlugin}" IsEnabled="{Binding CanManage}" Click="SystemPluginClicked" />
+            <MenuItem Header="Show plug-in folder" Tag="plugin" IsVisible="{Binding CanRevealPlugin}" Click="LocationClicked" />
+            <MenuItem Header="Repair plug-in" IsVisible="{Binding CanRevealPlugin}" IsEnabled="{Binding CanManage}" Click="RepairPluginClicked" />
             <MenuItem Header="Copy install path" Tag="copy" IsVisible="{Binding HasFiles}" Click="LocationClicked" />
             <MenuItem Header="Choose game build…" IsVisible="{Binding CanChooseBuild}" IsEnabled="{Binding CanManage}" Click="ChooseBuildClicked" />
             <MenuItem Header="Activate license…" IsVisible="{Binding CanActivate}" IsEnabled="{Binding CanManage}" Click="ProductLicenseClicked" />
@@ -181,7 +181,7 @@
         </Grid>
         <Grid Classes="idle" IsVisible="{Binding !Busy}" VerticalAlignment="Center" ColumnDefinitions="Auto,Auto" ColumnSpacing="12">
           <StackPanel Classes="commands" Orientation="Horizontal" Spacing="8">
-            <Button Classes="launchAction outline" Content="{Binding OpenLabel}" IsVisible="{Binding AlsoOpen}"
+            <Button Classes="launchAction outline" Content="Open" IsVisible="{Binding AlsoOpen}"
                     Click="OpenPackageClicked" AutomationProperties.Name="{Binding OpenName}" />
             <Button Classes="launchAction" Classes.primary="{Binding PrimaryAction}" Content="{Binding ActionLabel}" IsEnabled="{Binding CanAct}"
                     AutomationProperties.Name="{Binding ActionName}" Click="PackageActionClicked" />

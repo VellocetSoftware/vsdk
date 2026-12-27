@@ -20,15 +20,16 @@ try
     var progress = new Progress<InstallProgress>();
     string Legacy(LibraryPackage package) => Path.Combine(root, package.Id, package.Sha256);
     string Entry(LibraryPackage package) => library.InstalledEntry(package) ?? throw new Exception("Missing installed entry");
-    string[] pluginLibraries = ["SynthmescCore.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll"];
-    LibraryPackage Release(string id, string name, int number)
+    string[] pluginLibraries = ["Synthmesc.vst3", "SynthmescCore.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll"];
+    LibraryPackage Release(string id, string name, int number, bool pluginOnly = false)
     {
         var package = new LibraryPackage(id, name, "release-" + number, PackageLibrary.Runtime, 1, 1,
             "", new Uri("https://central.vellocetsoftware.com/central/download/release.zip"), true,
             id == "grimwar" ? "Grimwar.vxsdk" : null, id == "grimwar" ? "vertex" : null,
             number, number, VertexMinReleaseOrder: 1, VertexSdkApi: 1, RequiresLicense: id != "vertex");
         File.Delete(zip);
-        var paths = new List<string> { package.EntryPoint };
+        var paths = new List<string>();
+        if (!pluginOnly) paths.Add(package.EntryPoint);
         if (!package.IsSoftware) paths.AddRange(["Compiler/data", "Compiler.inputs.json"]);
         if (id == "synthmesc" && OperatingSystem.IsMacOS()) paths.Add("Synthmesc.vst3/Contents/MacOS/Synthmesc");
         if (id == "synthmesc" && OperatingSystem.IsWindows())
@@ -107,13 +108,30 @@ try
         Console.WriteLine($"{name} migration, recovery, update and uninstall passed");
     }
     Directory.Delete(Path.Combine(plugins, "Synthmesc.vst3"), true);
+    if (OperatingSystem.IsWindows())
+    {
+        var old = Release("synthmesc", "Synthmesc", 1, pluginOnly: true);
+        var files = Path.Combine(Legacy(old), "files");
+        ZipFile.ExtractToDirectory(zip, files);
+        var json = JsonSerializer.Serialize(old);
+        File.WriteAllText(Path.Combine(Legacy(old), "package.json"), json);
+        File.WriteAllText(Path.Combine(root, old.Id, "current.json"), json);
+        Check(library.MaintainInstallations() == null && library.Installed.Single() == old &&
+            library.InstalledEntry(old) == null && Directory.Exists(library.PluginLocation), "migrate plug-in only");
+        var update = Release("synthmesc", "Synthmesc", 2);
+        await library.InstallAsync(update, zip, progress, default);
+        Check(File.Exists(Entry(update)) && File.Exists(Path.Combine(files, "Synthmesc.exe")), "upgrade to standalone");
+        library.Uninstall(update);
+    }
     var fresh = Release("synthmesc", "Synthmesc", 3);
     var windows = fresh with { Runtime = "win-x64" };
     var fixture = Path.Combine(sandbox.FullName, "Windows");
-    var binary = Path.GetDirectoryName(Path.Combine(fixture, windows.EntryPoint))!;
+    var binary = Path.Combine(fixture, "Synthmesc.vst3/Contents/x86_64-win");
     Directory.CreateDirectory(binary);
-    File.WriteAllText(Path.Combine(fixture, windows.EntryPoint), "plugin");
     foreach (var file in pluginLibraries) File.WriteAllText(Path.Combine(binary, file), "library");
+    Check(windows.EntryPoint == "Synthmesc.exe" && !PackageLibrary.HasAppFiles(windows, fixture),
+        "a VST3 alone cannot launch as the Windows instrument");
+    File.WriteAllText(Path.Combine(fixture, windows.EntryPoint), "standalone");
     Check(PackageLibrary.HasAppFiles(windows, fixture), "complete Windows VST3");
     foreach (var file in pluginLibraries)
     {
@@ -126,7 +144,13 @@ try
     var userPlugin = library.PluginLocation;
     if (OperatingSystem.IsWindows())
     {
-        var core = Path.Combine(Path.GetDirectoryName(Entry(fresh))!, "SynthmescCore.dll");
+        var executable = Entry(fresh);
+        Check(Path.GetFileName(executable) == "Synthmesc.exe", "Open launches the Windows standalone");
+        File.Delete(executable);
+        Check(library.Installed.Single() == fresh && library.InstalledEntry(fresh) == null, "plug-in only upgrade");
+        await library.InstallAsync(fresh, zip, progress, default);
+        Check(Entry(fresh) == executable, "standalone repair");
+        var core = Path.Combine(userPlugin, "Contents/x86_64-win/SynthmescCore.dll");
         File.Delete(core);
         Check(!library.Installed.Any(), "incomplete user VST3 detected");
         await library.InstallAsync(fresh, zip, progress, default);
@@ -156,8 +180,13 @@ try
     File.WriteAllText(manual, "keep");
     try { library.InstallSystemPlugin(newer, Copy); throw new Exception("replaced modified system plug-in"); }
     catch (IOException) { }
-    library.Uninstall(newer);
+    library.Uninstall(newer, path => Directory.Delete(path, true));
     Check(File.ReadAllText(manual) == "keep", "shared files preserved on user uninstall");
+    Directory.Delete(shared, true);
+    await library.InstallAsync(newer, zip, progress, default);
+    library.InstallSystemPlugin(newer, Copy);
+    library.Uninstall(newer, path => Directory.Delete(path, true));
+    Check(!Directory.Exists(shared), "uninstall removes unchanged system plug-in");
     Check(new DirectoryInfo(Path.Combine(plugins, "Synthmesc.vst3")).LinkTarget == null, "no leftover plug-in link");
     Console.WriteLine("Fresh installation, system VST3 registration, update and manual copy protection passed");
 

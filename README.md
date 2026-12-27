@@ -34,25 +34,18 @@ and audio workstations first. On macOS, find your apps in
 `%LOCALAPPDATA%\Programs\Vellocet`. Each app keeps the same path across updates.
 Keep projects and presets outside these folders.
 
-Close your audio workstation before installing or updating Synthmesc.
-Choose **Show VST3** to find the plug-in and rescan after installation.
+Synthmesc includes the standalone instrument and the VST3. Choose **Open**
+to play it. Use **… → Show plug-in folder** to find the plug-in or
+**… → Repair plug-in** to restore it.
 
-- macOS uses `~/Library/Audio/Plug-Ins/VST3/Synthmesc.vst3`.
-- On Windows, choose **Install for all users** for FL Studio and hosts that
-  scan the system folder. For an existing installation, choose Synthmesc’s
-  **… → Install system VST3…**. Approve the Windows copy to
-  `%CommonProgramFiles%\VST3\Synthmesc.vst3`. Approve replacement of the
-  shared files on each update. Uninstalling your user copy leaves the shared
-  folder in place. Remove it separately if no other account needs it.
-- For hosts that support a user installation, Windows also offers
-  `%LOCALAPPDATA%\Programs\Common\VST3\Synthmesc.vst3`. Central removes its
-  user link after verifying the system copy.
+- macOS installs the plug-in at `~/Library/Audio/Plug-Ins/VST3/Synthmesc.vst3`.
+- Windows may ask for permission to install or update the shared copy at
+  `%CommonProgramFiles%\VST3\Synthmesc.vst3`. Once verified, it replaces
+  Central’s per-user link.
 
-If you installed another copy manually, check which version your workstation
-loads. Central leaves manual copies alone. To replace a manual copy in the
-user folder, move it aside and choose **Check for updates**. If the system
-copy was installed manually or a copy was interrupted, move that folder out
-of the scan path before choosing **Install system VST3…** again.
+Central leaves modified or manually installed plug-ins in place. If a copy
+blocks installation, move it out of the plug-in folder before choosing
+**Repair plug-in**.
 
 Central keeps a link at each app’s former active path so existing shortcuts
 continue to work. Use **Show in Finder** or **Show in Explorer** for new

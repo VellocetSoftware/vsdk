@@ -43,7 +43,7 @@ internal sealed record LibraryPackage(
         ("vertex", _) => "Vertex.app/Contents/MacOS/Vertex",
         ("stereoform", "win-x64") => "Stereoform/Stereoform.Desktop.exe",
         ("stereoform", _) => "Stereoform.app/Contents/MacOS/Stereoform.Desktop",
-        ("synthmesc", "win-x64") => "Synthmesc.vst3/Contents/x86_64-win/Synthmesc.vst3",
+        ("synthmesc", "win-x64") => "Synthmesc.exe",
         ("synthmesc", _) => "Synthmesc.app/Contents/MacOS/Synthmesc",
         _ => throw new InvalidDataException("The package has no supported application."),
     });
@@ -260,8 +260,11 @@ internal sealed partial class PackageLibrary
             var warning = MaintainApp(root);
             if (ReadInstalled(root) is { } active)
             {
-                if (active.Sha256 == package.Sha256 && active.Version == package.Version) return warning;
-                if (!package.IsNewerThan(active))
+                if (active.Sha256 == package.Sha256 && active.Version == package.Version)
+                {
+                    if (InstalledEntry(active) != null) return warning;
+                }
+                else if (!package.IsNewerThan(active))
                     throw new InvalidOperationException("This release cannot replace the installed " + active.Name + ".");
                 RequireClosed(active);
             }
@@ -325,7 +328,7 @@ internal sealed partial class PackageLibrary
     private static FileStream LockInstallation(string root) =>
         File.Open(Path.Combine(root, "install.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
-    internal void Uninstall(LibraryPackage package)
+    internal void Uninstall(LibraryPackage package, Action<string>? removePlugin = null)
     {
         Validate(package);
         var root = Path.Combine(_root, package.Id);
@@ -335,7 +338,7 @@ internal sealed partial class PackageLibrary
         using var installLock = LockInstallation(root);
         if (package.IsSoftware)
         {
-            RemoveApp(root, package);
+            RemoveApp(root, package, removePlugin);
             return;
         }
         var current = Path.Combine(root, CurrentName);
@@ -549,10 +552,13 @@ internal sealed partial class PackageLibrary
     {
         var id = Path.GetFileName(root);
         if (CentralUpdateProtocol.IsSoftware(id) && AppReceipt(AppDirectory(id), id) is { } app)
-            return HasAppFiles(app, AppDirectory(id)) ? app : null;
+            return HasAppFiles(app, AppDirectory(id), allowPluginOnly: true) ? app : null;
 
         var package = ReadPackage(Path.Combine(root, CurrentName), validate: true);
-        return package?.Id == id && package.Runtime == Runtime && InstalledEntry(package) != null ? package : null;
+        if (package?.Id != id || package.Runtime != Runtime) return null;
+        if (package.IsSoftware)
+            return HasAppFiles(package, Payload(package, Path.Combine(VersionDirectory(package), "files")), allowPluginOnly: true) ? package : null;
+        return InstalledEntry(package) != null ? package : null;
     }
 
     private static LibraryPackage? ReadPackage(string path, bool validate = false)

@@ -3,6 +3,7 @@
 
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Avalonia.Input.Platform;
@@ -13,6 +14,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
+using Microsoft.VisualBasic.FileIO;
 using Vellocet.Central.Updates;
 
 namespace Vellocet.Central.Views;
@@ -74,11 +76,8 @@ internal sealed record LibraryItem(
     public bool AlsoOpen => CanInstall && CanOpen && !Busy;
     public bool PrimaryAction => !IsExtension || CanInstall;
     public bool Current => CanOpen && !CanInstall && Releases.Length != 0;
-    public bool CanRevealPlugin => Id == "synthmesc" && CanOpen && !PluginOnly;
-    public bool PluginOnly => Id == "synthmesc" && OperatingSystem.IsWindows();
-    public bool CanCopyPlugin => PluginOnly && CanOpen;
-    public string OpenLabel => PluginOnly ? "Show VST3" : "Open";
-    public string OpenName => PluginOnly ? "Show Synthmesc VST3 in Explorer" : "Open " + Name;
+    public bool CanRevealPlugin => Id == "synthmesc" && Installed != null;
+    public string OpenName => "Open " + Name;
     public static string RevealLabel => OperatingSystem.IsMacOS() ? "Show in Finder" : "Show in Explorer";
     public Bitmap? Icon => InstalledIcon ?? BundledIcon;
     public bool UsesFallbackIcon => Icon == null;
@@ -97,7 +96,7 @@ internal sealed record LibraryItem(
     {
         (true, _) when Failed => "Retry",
         (true, _) => HasUpdate ? "Update" : "Install",
-        (_, true) => IsExtension ? "Manage SDK" : OpenLabel,
+        (_, true) => IsExtension ? "Manage SDK" : "Open",
         _ => "Unavailable"
     };
     public bool Blocked { get; private set; }
@@ -422,12 +421,6 @@ public partial class LibraryWindow : Window
                 await new MainWindow(service).ShowDialog(this);
             }
             else if (item.Id == "vertex") Program.Service().OpenEditor();
-            else if (item.PluginOnly)
-            {
-                Reveal(InstallTarget(item));
-                if (!Program.Library.SystemPluginInstalled)
-                    ShowStatus("For FL Studio, choose Install system VST3… in Synthmesc’s menu.");
-            }
             else LauncherService.OpenApplication(InstalledEntry(item), item.Name);
         }
         catch (Exception error) { ShowStatus(error.Message); }
@@ -466,46 +459,26 @@ public partial class LibraryWindow : Window
         }
     }
 
-    private async void SystemPluginClicked(object? sender, RoutedEventArgs args)
+    private static string? InstallPlugin(LibraryPackage package)
     {
-        if (sender is MenuItem { DataContext: LibraryItem { CanCopyPlugin: true, CanManage: true, Installed: { } package } })
-            await OfferSystemPluginAsync(package);
-    }
-
-    private async Task OfferSystemPluginAsync(LibraryPackage package)
-    {
-        var cancel = new Button { Content = "Cancel", IsCancel = true };
-        var install = new Button { Content = "Install for all users", Classes = { "primary" } };
-        var dialog = new Window
-        {
-            Title = "Synthmesc VST3", Width = 440, SizeToContent = SizeToContent.Height,
-            CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Content = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(20), Spacing = 20,
-                Children =
-                {
-                    new TextBlock { TextWrapping = TextWrapping.Wrap, Text =
-                        "FL Studio and some other hosts scan the system VST3 folder. Close your DAW before installing. " +
-                        "Windows may ask for administrator approval. The shared copy stays installed if you uninstall your user copy." },
-                    new StackPanel { Classes = { "buttonLabel" }, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
-                        Children = { cancel, install } }
-                }
-            }
-        };
-        cancel.Click += (_, _) => dialog.Close();
-        install.Click += (_, _) => dialog.Close(true);
-        if (!await dialog.ShowDialog<bool>(this)) return;
         try
         {
-            // Let Explorer handle permission and overwrite prompts on the UI thread.
             Program.Library.InstallSystemPlugin(package, (source, target) =>
-                Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(source, target,
-                    Microsoft.VisualBasic.FileIO.UIOption.AllDialogs, Microsoft.VisualBasic.FileIO.UICancelOption.ThrowException));
-            ShowStatus("System VST3 installed. Rescan plug-ins in your DAW.");
+                FileSystem.CopyDirectory(source, target, UIOption.OnlyErrorDialogs, UICancelOption.ThrowException));
+            return null;
         }
-        catch (OperationCanceledException) { ShowStatus("System VST3 copy cancelled. Check the system folder before rescanning."); }
-        catch (Exception error) { ShowStatus("Could not install the system VST3. " + error.Message); }
+        catch (OperationCanceledException) { return "Plug-in installation cancelled. Choose Repair plug-in to try again."; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+        {
+            return "Could not install the plug-in. " + error.Message;
+        }
+    }
+
+    private async void RepairPluginClicked(object? sender, RoutedEventArgs args)
+    {
+        if (sender is not MenuItem { DataContext: LibraryItem { CanRevealPlugin: true, CanManage: true, Installed: { } package } }) return;
+        var notice = OperatingSystem.IsWindows() ? InstallPlugin(package) : await Task.Run(Program.Library.MaintainInstallations);
+        ShowStatus(notice ?? "Synthmesc plug-in installed.");
     }
 
     private async void UninstallClicked(object? sender, RoutedEventArgs args)
@@ -518,8 +491,8 @@ public partial class LibraryWindow : Window
         {
             Text = $"Remove all versions of {item.Name} installed by Central? " +
                 "This deletes files in those installation folders. Projects saved elsewhere and licenses are kept." +
-                (item.PluginOnly && Program.Library.SystemPluginInstalled
-                    ? $" Remove the shared copy separately at {Program.Library.PluginLocation}." : ""),
+                (item.CanRevealPlugin && Program.Library.SystemPluginInstalled
+                    ? " This also removes the shared Synthmesc plug-in if unchanged." : ""),
             TextWrapping = TextWrapping.Wrap
         };
         var dialog = new Window
@@ -549,12 +522,14 @@ public partial class LibraryWindow : Window
             string result;
             try
             {
-                await Task.Run(() => Program.Library.Uninstall(package));
+                await Task.Run(() => Program.Library.Uninstall(package, path => Dispatcher.UIThread.Invoke(() =>
+                    FileSystem.DeleteDirectory(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException))));
                 _completed.Remove(package.Sha256);
                 foreach (var release in item.Releases) _failures.Remove(release.Sha256);
                 result = item.Name + " uninstalled.";
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (OperationCanceledException) { result = "Uninstall cancelled."; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
             {
                 result = $"Could not uninstall {item.Name}. {error.Message}";
             }
@@ -669,6 +644,12 @@ public partial class LibraryWindow : Window
             });
             var notice = await Program.Library.InstallAsync(package, source, progress, operation.Token, download);
             if (_closed) return;
+            if (item.Id == "synthmesc" && OperatingSystem.IsWindows())
+            {
+                item.Report("Installing plug-in", busy: true);
+                var pluginError = InstallPlugin(package);
+                notice = pluginError ?? (notice == null ? null : await Task.Run(Program.Library.MaintainInstallations));
+            }
             CentralUpdateProtocol.RememberLauncher(Environment.ProcessPath);
             _failures.Remove(release.Sha256);
             _completed.Add(package.Sha256);
@@ -680,7 +661,6 @@ public partial class LibraryWindow : Window
             }
             if (notice != null) ShowStatus(notice);
             else if (Navigation.SelectedIndex == 2 && !EmptyLibrary.IsVisible) ShowStatus(item.Name + (item.HasUpdate ? " updated." : " installed."));
-            if (item.PluginOnly) await OfferSystemPluginAsync(package);
         }
         catch (OperationCanceledException) when (operation.IsCancellationRequested)
         {
@@ -765,19 +745,35 @@ public partial class LibraryWindow : Window
 
     private static string InstallTarget(LibraryItem item)
     {
+        if (item.CanRevealPlugin && !item.CanOpen) return Program.Library.PluginLocation;
         var entry = InstalledEntry(item);
-        if (item.PluginOnly) return Program.Library.PluginLocation;
         if (item.Installed is { IsSoftware: false } sdk) return Program.Library.ExtensionLocation(sdk, entry);
         var bundle = LauncherService.ApplicationBundle(entry);
         return bundle == null ? entry : Program.Library.RevealTarget(bundle);
     }
 
-    private static void Reveal(string target)
+    [LibraryImport("shell32.dll", EntryPoint = "ILCreateFromPathW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint ItemFromPath(string path);
+
+    [LibraryImport("shell32.dll", EntryPoint = "SHOpenFolderAndSelectItems")]
+    private static partial int SelectItem(nint item, uint count, nint children, uint flags);
+
+    private async Task RevealAsync(string target)
     {
-        var reveal = OperatingSystem.IsMacOS()
-            ? new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", target } }
-            : new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "explorer.exe")) { ArgumentList = { "/select,", target } };
-        using var process = Process.Start(reveal);
+        if (OperatingSystem.IsMacOS())
+        {
+            using var process = Process.Start(new ProcessStartInfo("/usr/bin/open") { ArgumentList = { "-R", target } });
+            return;
+        }
+        var item = ItemFromPath(target);
+        if (item != 0)
+        {
+            try { if (SelectItem(item, 0, 0, 0) >= 0) return; }
+            finally { Marshal.FreeCoTaskMem(item); }
+        }
+        var parent = new DirectoryInfo(Path.GetDirectoryName(target)!);
+        if (!await Launcher.LaunchDirectoryInfoAsync(parent))
+            ShowStatus($"Could not open {parent.FullName}.");
     }
 
     private async void LocationClicked(object? sender, RoutedEventArgs args)
@@ -793,7 +789,7 @@ public partial class LibraryWindow : Window
                 ShowStatus(item.Name + " install path copied.");
                 return;
             }
-            Reveal(target);
+            await RevealAsync(target);
         }
         catch (Exception error) { ShowStatus(error.Message); }
     }

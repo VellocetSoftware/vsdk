@@ -14,6 +14,7 @@ internal sealed partial class PackageLibrary
 {
     private const string AppReceiptName = ".central.json";
     private const string Plugin = "Synthmesc.vst3";
+    private const string WindowsBinaries = "Synthmesc.vst3/Contents/x86_64-win";
     private static readonly string[] PluginBinaries = [Plugin, "SynthmescCore.dll", "libSkiaSharp.dll", "libHarfBuzzSharp.dll"];
     private readonly string _apps;
     private readonly string _plugins;
@@ -44,14 +45,14 @@ internal sealed partial class PackageLibrary
     private static string Payload(LibraryPackage package, string files) =>
         package.HasWrapper ? Path.Combine(files, "Stereoform") : files;
 
-    internal static bool HasAppFiles(LibraryPackage package, string directory)
+    internal static bool HasAppFiles(LibraryPackage package, string directory, bool allowPluginOnly = false)
     {
-        var entry = Path.Combine(directory, package.AppExecutable);
-        if (package.Id != "synthmesc") return File.Exists(entry);
-        if (package.Runtime != "win-x64")
-            return File.Exists(entry) && File.Exists(Path.Combine(directory, "Synthmesc.vst3/Contents/MacOS/Synthmesc"));
-        var binary = Path.GetDirectoryName(entry)!;
-        return PluginBinaries.All(name => File.Exists(Path.Combine(binary, name)));
+        var executable = File.Exists(Path.Combine(directory, package.AppExecutable));
+        if (package.Id != "synthmesc") return executable;
+        // Before 0.38 Windows shipped only the VST3. Migrate those installs without treating them as launchable.
+        if (package.Runtime == "win-x64")
+            return (executable || allowPluginOnly) && PluginBinaries.All(name => File.Exists(Path.Combine(directory, WindowsBinaries, name)));
+        return executable && File.Exists(Path.Combine(directory, "Synthmesc.vst3/Contents/MacOS/Synthmesc"));
     }
 
     private static void RequireDirectory(string path)
@@ -174,7 +175,7 @@ internal sealed partial class PackageLibrary
         using var installLock = LockInstallation(root);
         var app = AppDirectory(package.Id);
         RequireDirectory(_apps);
-        if (AppReceipt(app, package.Id) != package || !HasAppFiles(package, app) || !UnchangedSize(app, package))
+        if (AppReceipt(app, package.Id) != package || !HasAppFiles(package, app, allowPluginOnly: true) || !UnchangedSize(app, package))
             throw new IOException("Check the Synthmesc installation before copying the VST3.");
         var source = Path.Combine(app, Plugin);
         var target = Path.Combine(_systemPlugins, Plugin);
@@ -288,7 +289,7 @@ internal sealed partial class PackageLibrary
         var backup = Path.Combine(root, "Previous");
         if (Directory.Exists(_apps)) RequireDirectory(_apps);
         var prior = AppReceipt(backup, id);
-        if (prior != null && !Directory.Exists(directory) && HasAppFiles(prior, backup))
+        if (prior != null && !Directory.Exists(directory) && HasAppFiles(prior, backup, allowPluginOnly: true))
             Directory.Move(backup, directory);
 
         var app = AppReceipt(directory, id);
@@ -306,7 +307,7 @@ internal sealed partial class PackageLibrary
             ActivateApp(root, legacy, Payload(legacy, files));
             app = legacy;
         }
-        if (!HasAppFiles(app, directory)) return $"Reinstall {app.Name} to restore its missing files.";
+        if (!HasAppFiles(app, directory, allowPluginOnly: true)) return $"Reinstall {app.Name} to restore its missing files.";
         if (prior != null && Directory.Exists(backup)) DeleteApp(backup, prior);
         var current = Path.Combine(root, CurrentName);
         var legacyReceipt = Path.Combine(root, "legacy.json");
@@ -338,7 +339,7 @@ internal sealed partial class PackageLibrary
             var link = Path.Combine(_plugins, Plugin);
             if (PointsTo(link, Path.Combine(directory, Plugin))) Unlink(link);
             return BundleManifest(Path.Combine(directory, Plugin)) == manifest
-                ? null : "Choose Install system VST3… in Synthmesc’s menu to refresh the system copy.";
+                ? null : "Choose Repair plug-in in Synthmesc’s menu to update the installed plug-in.";
         }
         string? warning = null;
         foreach (var (path, target) in AppLinks(app))
@@ -368,14 +369,15 @@ internal sealed partial class PackageLibrary
             !HasAppFiles(package, directory))
         {
             // Restore missing siblings only from the same verified release, without replacing user files.
-            var relative = Path.GetDirectoryName(package.AppExecutable)!;
-            var binary = Path.Combine(directory, relative);
+            var binary = Path.Combine(directory, WindowsBinaries);
             RequireDirectory(Path.Combine(directory, Plugin));
             RequireDirectory(Path.Combine(directory, Plugin, "Contents"));
             RequireDirectory(binary);
             foreach (var name in PluginBinaries)
                 if (!File.Exists(Path.Combine(binary, name)))
-                    File.Copy(Path.Combine(files, relative, name), Path.Combine(binary, name));
+                    File.Copy(Path.Combine(files, WindowsBinaries, name), Path.Combine(binary, name));
+            var executable = Path.Combine(directory, package.AppExecutable);
+            if (!File.Exists(executable)) File.Copy(Path.Combine(files, package.AppExecutable), executable);
             return;
         }
         if (existing != null && !UnchangedSize(directory, existing))
@@ -423,7 +425,7 @@ internal sealed partial class PackageLibrary
         Directory.Delete(directory, recursive: true);
     }
 
-    private void RemoveApp(string root, LibraryPackage package)
+    private void RemoveApp(string root, LibraryPackage package, Action<string>? removePlugin)
     {
         if (ReadInstalled(root) != package)
             throw new IOException("The installation changed. Refresh the library and try again.");
@@ -437,6 +439,17 @@ internal sealed partial class PackageLibrary
         var versions = ManagedVersions(root, package).ToArray();
         if (AppReceipt(directory, package.Id) == null && !versions.Contains(package))
             throw new IOException($"Cannot verify the existing {package.Name} installation.");
+        if (package.Id == "synthmesc" && SystemPluginInstalled && removePlugin != null)
+        {
+            RequireDirectory(_systemPlugins!);
+            var target = PluginLocation;
+            if (BundleManifest(target) == File.ReadAllText(SystemReceipt))
+            {
+                removePlugin(target);
+                if (Path.Exists(target)) throw new IOException($"Could not remove {target}.");
+            }
+            File.Delete(SystemReceipt);
+        }
         foreach (var version in versions)
         {
             var files = Path.Combine(VersionDirectory(version), "files");
