@@ -189,13 +189,8 @@ namespace Vellocet.Sdk.Addons
             internal void Validate()
             {
                 RequireRange(0, 32);
-#if VELLOCET_ADDRESSABLES_4
                 const uint magic = 0x0de38942;
                 const uint version = 3;
-#else
-                var magic = unchecked((uint)nameof(UnityEngine.AddressableAssets.ResourceLocators.ContentCatalogData).GetHashCode());
-                const uint version = 2;
-#endif
                 if (ReadUInt(0) != magic || ReadUInt(4) != version)
                     throw new InvalidDataException(
                         $"Unsupported Addressables binary catalog header or version. {RebuildInstruction}");
