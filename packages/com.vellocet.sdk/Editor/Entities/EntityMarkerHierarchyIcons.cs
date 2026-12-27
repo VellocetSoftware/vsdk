@@ -32,11 +32,7 @@ namespace Vellocet.Sdk.Editor.Entities
         private static void OnHierarchyGUI(EntityId instanceId, Rect selectionRect)
         {
             if (Event.current.type != EventType.Repaint) return;
-#if UNITY_6000_3_OR_NEWER
             var go = EditorUtility.EntityIdToObject(instanceId) as GameObject;
-#else
-            var go = EditorUtility.InstanceIDToObject(instanceId) as GameObject;
-#endif
             if (!go)
                 return;
 

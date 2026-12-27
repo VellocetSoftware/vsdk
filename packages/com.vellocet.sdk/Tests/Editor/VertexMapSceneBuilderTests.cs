@@ -87,7 +87,7 @@ namespace Vellocet.Sdk.Tests.Editor
             var renderer = identities.Single(item => item.ObjectId == model.Id).GetComponentInChildren<MeshRenderer>(true);
             Assert.That(brush.scaleInLightmap, Is.EqualTo(brushScale));
             Assert.That(renderer.scaleInLightmap, Is.EqualTo(modelScale));
-            Assert.That(GameObjectUtility.AreStaticEditorFlagsSet(renderer.gameObject, StaticEditorFlags.ContributeGI), Is.True);
+            Assert.That(GameObjectUtility.AnyStaticEditorFlagsSet(renderer.gameObject, StaticEditorFlags.ContributeGI), Is.True);
         }
 
         [Test]

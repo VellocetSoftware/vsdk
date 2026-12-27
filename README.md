@@ -70,7 +70,7 @@ an editor project publicly when their game permits it. Central lists installed g
 
 ## Required Unity Editor
 
-Grimwar and ANEURISM IV require **Unity 6000.6.8f1 exactly** for game development,
+Grimwar and ANEURISM IV require **Unity 6000.7.1f1 exactly** for game development,
 map compilation and Unity SDK content exports. Install that Editor through Unity
 Hub with build support for the target platforms.
 

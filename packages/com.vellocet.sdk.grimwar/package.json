@@ -1,12 +1,12 @@
 {
   "name": "com.vellocet.sdk.grimwar",
   "displayName": "Grimwar SDK",
-  "version": "4.3.2",
-  "unity": "6000.6",
-  "unityRelease": "8f1",
+  "version": "4.4.0",
+  "unity": "6000.7",
+  "unityRelease": "1f1",
   "description": "Grimwar authoring contracts and game profile for the shared Vellocet SDK.",
   "dependencies": {
-    "com.vellocet.sdk": "4.3.2",
-    "com.vellocet.stereoform": "0.15.6"
+    "com.vellocet.sdk": "4.4.0",
+    "com.vellocet.stereoform": "0.15.7"
   }
 }

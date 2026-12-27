@@ -33,7 +33,7 @@ namespace Vellocet.Sdk.Editor.Maps
 
             foreach (var filter in MapSceneTraversalUtility.GetComponents<MeshFilter>(scene))
                 if (!filter.sharedMesh && filter.GetComponent<MeshRenderer>() &&
-                    (GameObjectUtility.AreStaticEditorFlagsSet(filter.gameObject, StaticEditorFlags.ContributeGI) ||
+                    (GameObjectUtility.AnyStaticEditorFlagsSet(filter.gameObject, StaticEditorFlags.ContributeGI) ||
                      filter.GetComponent<Vertex.Unity.VertexObjectIdentity>()))
                 {
                     message = $"Missing world mesh on '{filter.name}'. Reimport its source asset before compiling.";

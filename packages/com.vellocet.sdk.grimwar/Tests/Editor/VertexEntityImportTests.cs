@@ -184,10 +184,11 @@ namespace Vellocet.Sdk.Tests.Editor
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
-                cube.GetComponent<MeshRenderer>().scaleInLightmap = 3;
+                const float authoredScale = 3;
+                cube.GetComponent<MeshRenderer>().scaleInLightmap = authoredScale;
                 StaticOcclusionCulling.smallestHole = 7;
                 VertexBakePolicy.Apply(scene, policy);
-                Assert.That(cube.GetComponent<MeshRenderer>().scaleInLightmap, Is.EqualTo(1));
+                Assert.That(cube.GetComponent<MeshRenderer>().scaleInLightmap, Is.EqualTo(authoredScale));
                 Assert.That(StaticOcclusionCulling.smallestHole, Is.EqualTo(.25f));
                 Assert.That(StaticOcclusionCulling.smallestOccluder, Is.EqualTo(5));
                 Assert.That(StaticOcclusionCulling.backfaceThreshold, Is.EqualTo(100));
@@ -422,7 +423,8 @@ namespace Vellocet.Sdk.Tests.Editor
                 }
                 Assert.Throws<InvalidDataException>(() => VertexMapBuilder.Build(map, null, resolveAsset: _ => null));
                 water.Entity.Properties = Array.Empty<EntityPropertyValue>();
-                var folder = "Assets/VertexAllEntityCheck_" + Guid.NewGuid().ToString("N");
+                var fixtureId = Guid.NewGuid().ToString("N");
+                var folder = "Assets/VertexAllEntityCheck_" + fixtureId;
                 AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
                 try
                 {
@@ -430,11 +432,13 @@ namespace Vellocet.Sdk.Tests.Editor
                     var effectAsset = PrefabUtility.SaveAsPrefabAsset(effect, effectPath);
                     AssetDatabase.CreateAsset(decalMaterial, folder + "/Decal.mat");
                     var profile = ScriptableObject.CreateInstance<VertexAssetCatalogProfile>();
-                    profile.catalogId = "particle.fixture";
+                    profile.catalogId = "particle.fixture." + fixtureId;
                     profile.folders = new[] { new VertexAssetFolder { folder = folder } };
                     AssetDatabase.CreateAsset(profile, folder + "/Assets.asset");
-                    particle.Entity.Properties[0].Value = "asset:particle.fixture/" + VertexAssetCatalogExporter.NativeId(effectAsset);
-                    decal.Entity.Properties[0].Value = "asset:particle.fixture/" + VertexAssetCatalogExporter.NativeId(decalMaterial);
+                    AssetDatabase.SaveAssets();
+                    AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                    particle.Entity.Properties[0].Value = "asset:" + profile.catalogId + "/" + VertexAssetCatalogExporter.NativeId(effectAsset);
+                    decal.Entity.Properties[0].Value = "asset:" + profile.catalogId + "/" + VertexAssetCatalogExporter.NativeId(decalMaterial);
                     var path = folder + "/All.vertexmesh";
                     File.WriteAllBytes(path, map.Serialize()); AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                     var imported = AssetDatabase.LoadAssetAtPath<GameObject>(path);

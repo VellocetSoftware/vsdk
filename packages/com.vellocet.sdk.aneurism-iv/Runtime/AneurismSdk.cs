@@ -55,6 +55,8 @@ namespace Vellocet.Sdk.Aneurism
             (markerType.Namespace == typeof(Entities.PrefabEntityMarker).Namespace ||
              markerType == typeof(Vellocet.Sdk.Entities.MapSettingsMarker) ||
              markerType == typeof(Vellocet.Sdk.Entities.LightMarker) ||
+             markerType == typeof(Vellocet.Sdk.Entities.ReflectionProbeMarker) ||
+             markerType == typeof(Vellocet.Sdk.Entities.ProbeAdjustmentMarker) ||
              markerType == typeof(Vellocet.Sdk.Entities.LabelMarker) ||
              markerType == typeof(Vellocet.Sdk.Entities.DecalMarker) ||
              markerType == typeof(Vellocet.Sdk.Entities.RotateMarker) ||

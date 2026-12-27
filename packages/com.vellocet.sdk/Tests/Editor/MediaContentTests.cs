@@ -16,7 +16,7 @@ namespace Vellocet.Sdk.Editor.Tests
 {
     public sealed class MediaContentTests
     {
-#if VELLOCET_STEREOFORM // Map sounds become audio content only through Stereoform banks.
+#if VELLOCET_STEREOFORM
         [Test]
         public void MapMedia_PackagesOneSoundAndKeepsProviderRequirements()
         {
@@ -41,6 +41,10 @@ namespace Vellocet.Sdk.Editor.Tests
                 File.WriteAllBytes(root + "/content.json", catalog.Serialize());
                 File.WriteAllBytes(root + "/content.vertexcontent", BuildProtocol.Serialize(new BuildContent { Path = root + "/content.json" }));
                 AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+                var bindings = AssetDatabase.LoadAssetAtPath<VertexContentBindings>(root + "/content.vertexcontent");
+                Assert.That(bindings.entries.Single(entry => entry.key == "asset:media_map/wind").asset,
+                    Is.InstanceOf<Vellocet.Sdk.Audio.AddonAudioCue>());
+
                 var job = new BuildJob { Profile = "Preview", Target = EditorUserBuildSettings.activeBuildTarget.ToString(),
                     Content = new[] { new BuildContent { Path = root + "/content.json" } } };
                 var context = (VertexBuildContext)Activator.CreateInstance(typeof(VertexBuildContext),
@@ -51,12 +55,20 @@ namespace Vellocet.Sdk.Editor.Tests
                 var built = JsonUtility.FromJson<Vellocet.Sdk.Addons.AddonManifest>(File.ReadAllText(output + "/addon.json"));
                 CollectionAssert.AreEquivalent(new[] { "media", "audio" }, built.contents.Select(entry => entry.kind));
                 CollectionAssert.AreEqual(new[] { "shared_sounds" }, built.requires);
-                Assert.That(Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories), Is.Empty);
                 var audioEntry = built.contents.Single(entry => entry.kind == "audio");
                 var catalogPath = Path.Combine(output, audioEntry.audio.catalog);
                 var audioCatalog = JsonUtility.FromJson<Vellocet.Sdk.Audio.AddonAudioCatalog>(File.ReadAllText(catalogPath));
                 Assert.That(audioCatalog.cues, Has.Length.EqualTo(1));
                 Assert.That(audioCatalog.cues[0].id, Is.EqualTo("asset:media_map/wind"));
+                if (SdkGame.Current.AudioRuntimeCapability != Vellocet.Sdk.Audio.AddonAudioBanks.Capability)
+                {
+                    Assert.That(audioCatalog.cues[0].media, Is.EqualTo(relative));
+                    Assert.That(audioEntry.audio.files.Select(file => file.path), Does.Contain(relative));
+                    Assert.That(Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories),
+                        Is.EqualTo(new[] { Path.Combine(output, relative) }));
+                    return;
+                }
+                Assert.That(Directory.GetFiles(output, "*.wav", SearchOption.AllDirectories), Is.Empty);
                 var bank = Path.Combine(Path.GetDirectoryName(catalogPath), audioCatalog.bank);
                 Assert.That(File.Exists(Path.Combine(bank, "catalog.json")), Is.True);
                 Assert.That(Directory.GetFiles(bank, "*.sfmedia", SearchOption.AllDirectories), Has.Length.EqualTo(1));

@@ -38,6 +38,11 @@ namespace Vellocet.Sdk.Addons
             ".gif", ".vertexmesh", ".tga", ".fbx", ".obj", ".mtl", ".glb", ".gltf", ".ttf", ".otf", ".mp4", ".webm", ".mov", ".csv"
         };
 
+        internal static bool IsImage(string path) =>
+            path != null && (path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ||
+                             path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                             path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase));
+
         public static bool TryNormalizePackageFilePath(string relativePath, out string normalizedRelativePath)
         {
             if (!TryNormalizeCanonicalRelativePath(relativePath, out normalizedRelativePath))
@@ -82,7 +87,7 @@ namespace Vellocet.Sdk.Addons
                     IsWindowsDeviceName(segment))
                     return false;
 
-                var imageFile = !directory && index == segments.Length - 1 && ThemeAddonContent.IsImage(segment);
+                var imageFile = !directory && index == segments.Length - 1 && IsImage(segment);
                 foreach (var character in segment)
                 {
                     var isAsciiLetter = character is >= 'a' and <= 'z' or >= 'A' and <= 'Z';

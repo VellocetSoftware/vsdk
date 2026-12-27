@@ -17,7 +17,7 @@ namespace Vellocet.Sdk.Audio
     public sealed class AddonAudioCue : ScriptableObject
 #endif
     {
-        public const string CatalogRole = "audio-cue";
+        public const string CatalogRole = AddonAudioPolicy.CatalogRole;
 
         [SerializeField] private AddonAudioCueOrigin origin = AddonAudioCueOrigin.Embedded;
         [SerializeField] private string cueId = string.Empty;
