@@ -16,6 +16,7 @@ using Vertex.Unity.Editor;
 
 namespace Vellocet.Sdk.Editor.Maps
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SharedAssetAddressableEditorUtility
     {
         private const string ChangeVersionStateKey =

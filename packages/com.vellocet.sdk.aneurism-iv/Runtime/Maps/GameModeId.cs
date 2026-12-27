@@ -9,6 +9,7 @@ namespace Vellocet.Sdk.Aneurism
         GunGame
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class MapGameMode
     {
         public static readonly System.Collections.Generic.IReadOnlyList<ModeDescriptor> Descriptors =

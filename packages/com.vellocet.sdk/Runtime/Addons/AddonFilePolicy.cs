@@ -7,6 +7,7 @@ using System.IO;
 
 namespace Vellocet.Sdk.Addons
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AddonFilePolicy
     {
         public const int MaximumFilesPerPackage = 1024;

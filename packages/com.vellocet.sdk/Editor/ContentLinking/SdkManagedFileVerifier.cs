@@ -10,6 +10,7 @@ using Vellocet.Sdk.Utilities;
 
 namespace Vellocet.Sdk.Editor.ContentLinking
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class SdkManagedFileVerifier
     {
         private static readonly Regex UniversalAssetVersionDocument = new(

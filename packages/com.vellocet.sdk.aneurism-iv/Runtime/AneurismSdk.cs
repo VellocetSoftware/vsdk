@@ -10,6 +10,7 @@ using UnityEditor;
 namespace Vellocet.Sdk.Aneurism
 {
 #if UNITY_EDITOR
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
 #endif
     public sealed class AneurismSdk : SdkGameDefinition

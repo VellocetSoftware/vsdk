@@ -17,6 +17,7 @@ using Object = UnityEngine.Object;
 
 namespace Vellocet.Sdk.Editor.Maps
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class MapProbeVolumeUtility
     {
         private const string ProbeVolumeObjectName = "Adaptive Probe Volume";

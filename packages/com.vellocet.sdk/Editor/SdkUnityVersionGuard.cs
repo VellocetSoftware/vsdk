@@ -8,6 +8,7 @@ using UnityEngine;
 
 namespace Vellocet.Sdk.Editor
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     internal static class SdkUnityVersionGuard
     {

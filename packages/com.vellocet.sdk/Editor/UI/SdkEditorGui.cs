@@ -8,6 +8,7 @@ using UnityEngine;
 
 namespace Vellocet.Sdk.Editor
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SdkEditorGui
     {
         private const float HeroLogoSize = 46f;

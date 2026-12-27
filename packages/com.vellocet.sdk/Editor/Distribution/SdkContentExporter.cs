@@ -604,6 +604,7 @@ namespace Vellocet.Sdk.Editor.Distribution
         }
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class SdkMaterialProxyExporter
     {
         private const string ConfigProjectRelativePath = "ProjectSettings/VellocetSdkMaterialProxy.json";

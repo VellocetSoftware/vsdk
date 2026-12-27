@@ -10,6 +10,7 @@ using Vellocet.Sdk.Entities.Signals;
 
 namespace Vellocet.Sdk.VSig.Runtime
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class VSigRuntimeRegistry
     {
         private static readonly List<VSigRuntimeContext> Contexts = new();

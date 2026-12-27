@@ -9,6 +9,7 @@ using Vellocet.Sdk.Entities.Base;
 namespace Vellocet.Sdk.Editor.Entities
 {
     /// <summary>Scene-only previews from Editor/Avatars/{entity_class}.prefab, without spawning scene objects.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     internal static class EntityAvatarPreview
     {

@@ -4,6 +4,7 @@
 #if UNITY_EDITOR
 namespace Vellocet.Sdk.Editor.Tools
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SdkHost
     {
         public static SdkEditorActions Actions { get; set; }

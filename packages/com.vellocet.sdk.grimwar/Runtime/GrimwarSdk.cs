@@ -10,6 +10,7 @@ using UnityEditor;
 namespace Vellocet.Sdk.Grimwar
 {
 #if UNITY_EDITOR
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
 #endif
     public sealed class GrimwarSdk : SdkGameDefinition

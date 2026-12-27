@@ -13,6 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace Vellocet.Sdk.Editor.Maps
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class MapPrefabLighting
     {
         public static Func<EntityMarker, (GameObject Prefab, Matrix4x4 LocalToWorld)> ResolvePrefab { get; set; }

@@ -75,6 +75,7 @@ namespace Vellocet.Sdk.Editor.Entities
         }
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class AmbientEventCatalog
     {
         private static IReadOnlyList<string> _compiledEventNames = Array.Empty<string>();

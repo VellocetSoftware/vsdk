@@ -44,6 +44,7 @@ namespace Vellocet.Sdk.Editor.Addons
             out AddonManifest.ContentEntry content, out string[] requiredAddonIds, out string error);
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class AddonContentSourceExporterRegistry
     {
         private static IReadOnlyList<IAddonContentSourceExporter> _exporters;

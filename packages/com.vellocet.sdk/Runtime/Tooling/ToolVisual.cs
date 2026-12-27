@@ -8,6 +8,7 @@ using UnityEngine.Rendering;
 
 namespace Vellocet.Sdk.Tooling
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [ExecuteAlways]
     [DisallowMultipleComponent]
     public sealed class ToolVisual : MonoBehaviour

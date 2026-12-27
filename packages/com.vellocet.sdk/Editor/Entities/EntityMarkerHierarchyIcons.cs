@@ -15,6 +15,7 @@ namespace Vellocet.Sdk.Editor.Entities
     ///     Draw a small icon in the Hierarchy for GameObjects that have an EntityMarker,
     ///     using the same icon path as the gizmo (marker.IconPath). Falls back to the prefab icon.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     internal static class EntityMarkerHierarchyIcons
     {

@@ -12,6 +12,7 @@ using Vertex.Unity.Editor;
 namespace Vellocet.Sdk.Editor.Maps
 {
     /// <summary>Writes native scene settings before baking; no runtime updater is needed.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class VertexMapEnvironment
     {
         public static event Action<Scene, MapEnvironment> Applied;

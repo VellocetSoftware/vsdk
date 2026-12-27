@@ -8,6 +8,7 @@ namespace Vellocet.Sdk.VSig
     /// <summary>
     ///     Stable names for engine-authored VSig events that do not originate from a map entity.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static partial class VSigGlobalEvents
     {
         private static SdkGameDefinition _game;

@@ -12,6 +12,7 @@ using Vellocet.Sdk.Entities.Base;
 namespace Vellocet.Sdk.Editor.VSig
 {
     /// <summary>Shared authoring routes, rebuilt after edits rather than during every GUI event.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     public static class VSigRouteModelCache
     {

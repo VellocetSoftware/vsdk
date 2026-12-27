@@ -11,6 +11,7 @@ namespace Vellocet.Sdk.Addons
     ///     Stable distribution metadata shared by exporters, validators, uploaders, and runtime consumers.
     ///     Policy ids are versioned so future release matrices do not silently change existing packages.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AddonDistributionPolicy
     {
         public const string DevelopmentProfile = "development";

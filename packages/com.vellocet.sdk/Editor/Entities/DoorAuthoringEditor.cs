@@ -10,6 +10,7 @@ using Vellocet.Sdk.Entities;
 
 namespace Vellocet.Sdk.Editor.Entities
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     internal static class DoorAuthoringEditor
     {

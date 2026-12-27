@@ -15,6 +15,7 @@ using UnityEditor;
 
 namespace Vellocet.Sdk.Entities.Base
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [DisallowMultipleComponent]
     public abstract class EntityMarker : MonoBehaviour
     {

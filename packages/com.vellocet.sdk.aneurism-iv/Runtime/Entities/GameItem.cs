@@ -4,6 +4,7 @@ using System.Linq;
 
 namespace Vellocet.Sdk.Aneurism.Entities
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class GameItem
     {
         public const string Ammo12Gauge = "ammo_12_gauge";

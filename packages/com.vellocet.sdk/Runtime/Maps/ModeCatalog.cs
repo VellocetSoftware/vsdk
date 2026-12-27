@@ -25,6 +25,7 @@ namespace Vellocet.Sdk
         public IReadOnlyList<string> Aliases { get; }
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static partial class ModeCatalog
     {
 

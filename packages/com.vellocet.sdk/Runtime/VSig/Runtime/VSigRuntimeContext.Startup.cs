@@ -11,6 +11,7 @@ using Vertex.VSig;
 
 namespace Vellocet.Sdk.VSig.Runtime
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed partial class VSigRuntimeContext
     {
         /// <summary>Optional host policy, captured at construction. Standalone SDK contexts start immediately.</summary>

@@ -7,6 +7,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Vellocet.Sdk.Addons
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AddonManifestDocumentValidator
     {
         internal const long MaximumManifestBytes = AddonFilePolicy.MaximumManifestBytes;

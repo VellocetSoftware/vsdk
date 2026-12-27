@@ -71,6 +71,7 @@ namespace Vellocet.Sdk.Entities.Signals
         public string TypeName { get; }
     }
 
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public sealed class EntitySignalContract
     {
         private static readonly EntitySignalContract Empty = new(null, null, null, null, null);

@@ -12,6 +12,7 @@ namespace Vellocet.Sdk.Utilities
     /// <summary>
     ///     Reads and validates the stable asset identifier stored in a Unity .meta file.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class SdkUnityMetaFileUtility
     {
         private const string GuidPrefix = "guid:";

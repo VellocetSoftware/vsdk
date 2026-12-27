@@ -9,6 +9,7 @@ using Vellocet.Sdk.Entities.Base;
 
 namespace Vellocet.Sdk.Editor.Entities
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class EntityDefinitionCatalog
     {
         private static List<Definition> _definitions;

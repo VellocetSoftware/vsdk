@@ -28,6 +28,7 @@ namespace Vellocet.Sdk.Editor.Maps
     ///     Build-time allowlist for addon scenes. Bundles may contain data and supported entity markers,
     ///     but cannot introduce or reference arbitrary game behaviours or ScriptableObjects.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class AddonScenePolicy
     {
         private const int MaximumGameObjects = 50000;
@@ -207,8 +208,8 @@ namespace Vellocet.Sdk.Editor.Maps
                    type == typeof(Terrain) || type == typeof(ParticleSystem) ||
                    type == typeof(AudioSource) || type == typeof(AudioReverbZone) ||
                    type == typeof(WindZone) || type == typeof(Camera) ||
-                   type == typeof(FlareLayer) || type == typeof(Skybox) ||
-                   type == typeof(Projector) || type == typeof(NavMeshObstacle) ||
+                   type == typeof(Skybox) ||
+                   type == typeof(NavMeshObstacle) ||
                    type == typeof(TextMesh);
         }
 

@@ -17,6 +17,7 @@ using Object = UnityEngine.Object;
 
 namespace Vellocet.Sdk.Editor.Maps
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class MapSceneUtility
     {
         public static void UnpackPrefabInstances(Scene scene)

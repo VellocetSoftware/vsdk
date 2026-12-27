@@ -12,6 +12,7 @@ using Vellocet.Sdk.Entities.Base;
 
 namespace Vellocet.Sdk.Editor.Entities
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class EntityDefinitionScanner
     {
         private static readonly Dictionary<Type, string[]> SignalNamesByEnumType = new();

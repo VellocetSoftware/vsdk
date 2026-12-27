@@ -20,6 +20,7 @@ namespace Vellocet.Sdk.Editor.Maps
     /// <summary>
     ///     Map-package targets, roles and release requirements.
     /// </summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AddonMapBuildPolicy
     {
         private static readonly ReadOnlyCollection<BuildTarget> ReleaseTargetsValue =

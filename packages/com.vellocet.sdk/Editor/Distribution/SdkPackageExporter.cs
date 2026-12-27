@@ -7,6 +7,7 @@ using Vellocet.Sdk;
 
 namespace Vellocet.Sdk.Editor.Distribution
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     internal static class SdkPackageExporter
     {
         private static readonly HashSet<string> IgnoredDirectoryNames = new(StringComparer.OrdinalIgnoreCase)

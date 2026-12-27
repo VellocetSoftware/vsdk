@@ -17,6 +17,7 @@ using Vertex.Unity.Editor;
 namespace Vellocet.Sdk.Editor.Maps
 {
     /// <summary>SDK policy for Vertex's retained, baked engine scenes. Distribution is a separate operation.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class VertexMapCompiler
     {
         public static Func<SdkResourceSnapshot[], string[]> ResourceRequirements { get; set; }

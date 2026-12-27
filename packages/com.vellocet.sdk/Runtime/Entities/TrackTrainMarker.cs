@@ -14,6 +14,7 @@ using UnityEditor;
 
 namespace Vellocet.Sdk.Entities
 {
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [EntityClass("func_tracktrain")]
     [EntityAuthoring("Movement", EntityPlacementKind.Volume, "Track Train")]
     public sealed class TrackTrainMarker : MovingBrushEntityMarker<TrackTrainMarker.Input, TrackTrainMarker.Output>, ISplineEntityMarker
