@@ -71,7 +71,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 {
                     name = Path.GetFileNameWithoutExtension(assetPath),
                     bakedGI = true,
-                    realtimeGI = false,
                     lightmapPadding = 2
                 };
 

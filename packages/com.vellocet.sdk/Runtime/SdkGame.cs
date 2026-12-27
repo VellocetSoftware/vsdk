@@ -47,7 +47,8 @@ namespace Vellocet.Sdk
         public virtual bool AllowsComponent(string typeName, string assemblyName) => false;
     }
 
-    public static class SdkGame
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    public static partial class SdkGame
     {
         private static SdkGameDefinition _current;
         public static SdkGameDefinition Current => _current ??

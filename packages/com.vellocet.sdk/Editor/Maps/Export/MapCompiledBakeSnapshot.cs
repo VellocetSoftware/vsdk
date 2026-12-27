@@ -30,7 +30,6 @@ namespace Vellocet.Sdk.Editor.Maps
         private string LightProbesPath { get; set; }
         private string ProbeVolumeBakingSetPath { get; set; }
         private LightmapsMode LightmapsMode { get; set; }
-        private ColorSpace BakedColorSpace { get; set; }
         private LightmapSlot[] Lightmaps { get; set; } = Array.Empty<LightmapSlot>();
         private string OcclusionDataPath { get; set; }
         private string NavigationDataPath { get; set; }
@@ -83,9 +82,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 ProbeVolumeBakingSetPath = MapAssetPath(
                     AssetDatabase.GetAssetPath(MapProbeVolumeUtility.GetBakedData(compiledScene)), assetMap),
                 LightmapsMode = LightmapSettings.lightmapsMode,
-#pragma warning disable CS0618
-                BakedColorSpace = LightmapSettings.bakedColorSpace,
-#pragma warning restore CS0618
                 Lightmaps = CaptureLightmaps(assetMap),
                 OcclusionDataPath = MapAssetPath(AssetDatabase.GetAssetPath(MapSceneUtility.GetOcclusionData()),
                     assetMap),
@@ -116,9 +112,6 @@ namespace Vellocet.Sdk.Editor.Maps
                     Lightmapping.SetLightingSettingsForScene(authoringScene, lightingSettings);
 
                 LightmapSettings.lightmapsMode = LightmapsMode;
-#pragma warning disable CS0618
-                LightmapSettings.bakedColorSpace = BakedColorSpace;
-#pragma warning restore CS0618
                 var lightmaps = BuildLightmaps(Lightmaps);
                 LightmapSettings.lightmaps = lightmaps;
                 summary.LightmapSlotsApplied = lightmaps.Length;
@@ -199,9 +192,7 @@ namespace Vellocet.Sdk.Editor.Maps
             foreach (var renderer in CollectSceneComponents<Renderer>(scene))
                 records[GetComponentKey(renderer)] = new LightmapBakeRecord(
                     renderer.lightmapIndex,
-                    renderer.lightmapScaleOffset,
-                    renderer.realtimeLightmapIndex,
-                    renderer.realtimeLightmapScaleOffset);
+                    renderer.lightmapScaleOffset);
 
             return records;
         }
@@ -219,8 +210,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
                 renderer.lightmapIndex = record.LightmapIndex;
                 renderer.lightmapScaleOffset = record.LightmapScaleOffset;
-                renderer.realtimeLightmapIndex = record.RealtimeLightmapIndex;
-                renderer.realtimeLightmapScaleOffset = record.RealtimeLightmapScaleOffset;
                 EditorUtility.SetDirty(renderer);
                 applied++;
             }
@@ -234,9 +223,7 @@ namespace Vellocet.Sdk.Editor.Maps
             foreach (var terrain in CollectSceneComponents<Terrain>(scene))
                 records[GetComponentKey(terrain)] = new LightmapBakeRecord(
                     terrain.lightmapIndex,
-                    terrain.lightmapScaleOffset,
-                    terrain.realtimeLightmapIndex,
-                    terrain.realtimeLightmapScaleOffset);
+                    terrain.lightmapScaleOffset);
 
             return records;
         }
@@ -254,8 +241,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
                 terrain.lightmapIndex = record.LightmapIndex;
                 terrain.lightmapScaleOffset = record.LightmapScaleOffset;
-                terrain.realtimeLightmapIndex = record.RealtimeLightmapIndex;
-                terrain.realtimeLightmapScaleOffset = record.RealtimeLightmapScaleOffset;
                 EditorUtility.SetDirty(terrain);
                 applied++;
             }
@@ -404,19 +389,14 @@ namespace Vellocet.Sdk.Editor.Maps
 
         private readonly struct LightmapBakeRecord
         {
-            internal LightmapBakeRecord(int lightmapIndex, Vector4 lightmapScaleOffset, int realtimeLightmapIndex,
-                Vector4 realtimeLightmapScaleOffset)
+            internal LightmapBakeRecord(int lightmapIndex, Vector4 lightmapScaleOffset)
             {
                 LightmapIndex = lightmapIndex;
                 LightmapScaleOffset = lightmapScaleOffset;
-                RealtimeLightmapIndex = realtimeLightmapIndex;
-                RealtimeLightmapScaleOffset = realtimeLightmapScaleOffset;
             }
 
             internal int LightmapIndex { get; }
             internal Vector4 LightmapScaleOffset { get; }
-            internal int RealtimeLightmapIndex { get; }
-            internal Vector4 RealtimeLightmapScaleOffset { get; }
         }
 
         private readonly struct ReflectionProbeBakeRecord

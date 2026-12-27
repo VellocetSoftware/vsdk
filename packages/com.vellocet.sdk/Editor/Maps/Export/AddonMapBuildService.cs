@@ -453,7 +453,7 @@ namespace Vellocet.Sdk.Editor.Maps
             {
                 var buildMode = EditorUserBuildSettings.development ? "development" : "non-development";
                 progress?.Log(
-                    $"[{label}] Unity platform Build Profile activated with a {buildMode}, Mono-backed content build.");
+                    $"[{label}] Unity platform Build Profile activated with a {buildMode}, CoreCLR-backed content build.");
                 progress?.Report(progressAnchor + 0.02f, $"[{label}] Building platform content.");
                 progress?.Log($"[{label}] Platform build started.");
 
@@ -538,15 +538,12 @@ namespace Vellocet.Sdk.Editor.Maps
                     !TrySetDevelopmentBuild(false, out var developmentBuildError))
                     throw new InvalidOperationException(developmentBuildError);
 
-                // Addressables only needs a valid player configuration to build bundles. Inheriting an
-                // IL2CPP backend can disable SBP when cross-building (for example, Windows IL2CPP on
-                // macOS or Linux IL2CPP without a cross-toolchain), even though no player is produced.
                 originalScriptingBackend = PlayerSettings.GetScriptingBackend(namedBuildTarget);
                 backendCaptured = true;
-                PlayerSettings.SetScriptingBackend(namedBuildTarget, ScriptingImplementation.Mono2x);
-                if (PlayerSettings.GetScriptingBackend(namedBuildTarget) != ScriptingImplementation.Mono2x)
+                PlayerSettings.SetScriptingBackend(namedBuildTarget, ScriptingImplementation.CoreCLR);
+                if (PlayerSettings.GetScriptingBackend(namedBuildTarget) != ScriptingImplementation.CoreCLR)
                     throw new InvalidOperationException(
-                        $"Unity did not activate the Mono scripting backend for {namedBuildTarget.TargetName}.");
+                        $"Unity did not activate the CoreCLR scripting backend for {namedBuildTarget.TargetName}.");
 
                 error = null;
                 return true;

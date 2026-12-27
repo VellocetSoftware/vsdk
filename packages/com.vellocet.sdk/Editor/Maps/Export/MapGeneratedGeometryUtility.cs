@@ -93,6 +93,15 @@ namespace Vellocet.Sdk.Editor.Maps
                     else AssetDatabase.AddObjectToAsset(copy, main);
                     materialCopies.Add(material, copy);
                 }
+                foreach (var collider in colliders)
+                {
+                    if (!collider.sharedMesh || !copies.TryGetValue(collider.sharedMesh, out var mesh) ||
+                        mesh.HasPreBakeCollisionMesh(collider.convex))
+                        continue;
+
+                    mesh.SetPreBakeCollisionMesh(collider.convex, true);
+                    EditorUtility.SetDirty(mesh);
+                }
                 AssetDatabase.SaveAssetIfDirty(main);
             }
             catch

@@ -8,6 +8,9 @@
 
 ## Unreleased
 
+- Use the CoreCLR desktop and server backend for map exports.
+- Pre-bake generated ProBuilder and Vertex collider meshes and drop retired realtime GI state from bake snapshots.
+
 - Add Vertex Reflection Probe Zones with metre-correct bounds, editable capture settings, native baked cubemaps, and scene-capture round trips.
 
 - Supply the probe adjustment entity icon and keep lighting lifecycle tests independent of the authoring shadow default.

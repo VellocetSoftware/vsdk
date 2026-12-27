@@ -123,6 +123,12 @@ namespace Vellocet.Sdk.Editor.Maps
                             out var created))
                         continue;
 
+                    if (!externalMesh.HasPreBakeCollisionMesh(meshCollider.convex))
+                    {
+                        externalMesh.SetPreBakeCollisionMesh(meshCollider.convex, true);
+                        EditorUtility.SetDirty(externalMesh);
+                    }
+
                     meshCollider.sharedMesh = externalMesh;
                     summary.MeshReferencesRemapped++;
                     if (created)

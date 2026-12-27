@@ -18,7 +18,8 @@ namespace Vellocet.Sdk.Logging
         void Write(SdkConsoleLogLevel level, string message, string category);
     }
 
-    public static class SdkConsoleBridge
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+    public static partial class SdkConsoleBridge
     {
         private static ISdkConsoleSink _sink;
 

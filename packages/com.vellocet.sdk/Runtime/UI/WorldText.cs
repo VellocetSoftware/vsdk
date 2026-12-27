@@ -7,8 +7,9 @@ using UnityEngine.UIElements;
 
 namespace Vellocet.Sdk.UI
 {
+    [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
     [ExecuteAlways, DisallowMultipleComponent]
-    public sealed class WorldText : MonoBehaviour
+    public sealed partial class WorldText : MonoBehaviour
     {
         private const float PixelsPerUnit = 100;
         [SerializeField, TextArea] private string content = "";

@@ -66,7 +66,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
                 AddIfNotFinite(issues, renderer, "bounds", renderer.bounds);
                 AddIfNotFinite(issues, renderer, "lightmapScaleOffset", renderer.lightmapScaleOffset);
-                AddIfNotFinite(issues, renderer, "realtimeLightmapScaleOffset", renderer.realtimeLightmapScaleOffset);
                 if (TryReadSerializedFloat(renderer, "m_ScaleInLightmap", out var scaleInLightmap))
                     AddIfNotFinite(issues, renderer, "scaleInLightmap", scaleInLightmap);
             }
