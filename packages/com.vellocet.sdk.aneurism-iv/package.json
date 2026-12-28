@@ -7,7 +7,7 @@
   "description": "ANEURISM IV map authoring contracts for Vellocet SDK and Vertex.",
   "dependencies": {
     "com.vellocet.sdk": "4.4.0",
-    "com.unity.addressables": "4.2.0",
+    "com.unity.addressables": "5.0.0",
     "com.vellocet.stereoform": "0.15.7"
   }
 }

@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "com.vellocet.vertex": "4.0.2",
-    "com.unity.addressables": "4.2.0",
+    "com.unity.addressables": "5.0.0",
     "com.unity.ai.navigation": "2.0.17",
     "com.unity.burst": "2.0.0",
     "com.unity.collections": "6.7.0",
