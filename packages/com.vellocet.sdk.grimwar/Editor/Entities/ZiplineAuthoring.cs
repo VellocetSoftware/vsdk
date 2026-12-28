@@ -8,6 +8,7 @@ using Vellocet.Sdk.Entities;
 
 namespace Vellocet.Sdk.Grimwar
 {
+    [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [InitializeOnLoad]
     internal static class ZiplineAuthoring
     {

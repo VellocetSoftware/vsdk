@@ -13,6 +13,7 @@ using UnityEditor;
 
 namespace Vellocet.Sdk.Entities
 {
+    [global::Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     [EntityClass("game_blitz_tank")]
     [EntityAuthoring("Objectives", EntityPlacementKind.Volume, "Blitz Tank")]
     public sealed class BlitzTankMarker : TriggerVolumeMarkerBase<BlitzTankMarker.Input, BlitzTankMarker.Output>, ISplineEntityMarker
