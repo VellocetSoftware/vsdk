@@ -12,6 +12,7 @@ using Vellocet.Stereoform;
 namespace Vellocet.Sdk.Audio
 {
     /// <summary>Map-scoped bank ownership; referenced native media survives bank retirement.</summary>
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
     public static class AddonAudioBanks
     {
         public const string Capability = "stereoform/2";
