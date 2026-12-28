@@ -7,6 +7,7 @@
     "Vertex.Unity.Editor",
     "Vellocet.Sdk",
     "Vellocet.Sdk.Editor",
+    "Vellocet.Content.Core",
     "Unity.Addressables.Editor",
     "Unity.Splines",
     "Unity.Mathematics",

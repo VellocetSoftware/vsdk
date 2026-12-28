@@ -11,6 +11,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Vellocet.Sdk.Editor.Maps;
+using Vellocet.Framework.Runtime.Content.Surfaces;
 using Vertex.Contracts;
 
 namespace Vellocet.Sdk.Editor.Tests
@@ -81,9 +82,70 @@ namespace Vellocet.Sdk.Editor.Tests
             }
         }
 
+        [Test]
+        public void FinalizedSurfaceHitsSurviveSceneReloadWithoutReadableRenderGeometry()
+        {
+            var folder = "Assets/SurfaceCheck_" + Guid.NewGuid().ToString("N");
+            AssetDatabase.CreateFolder("Assets", Path.GetFileName(folder));
+            AssetDatabase.CreateFolder(folder, "Compiled");
+            var scene = MapTestScenes.CreateEmpty();
+            var scenePath = folder + "/Compiled.unity";
+            try
+            {
+                var render = new Mesh
+                {
+                    vertices = new[] { Vector3.zero, Vector3.right, Vector3.up, Vector3.one },
+                    subMeshCount = 2
+                };
+                render.SetTriangles(new[] { 0, 1, 2 }, 0);
+                render.SetTriangles(new[] { 1, 3, 2 }, 1);
+                var collision = new Mesh
+                {
+                    vertices = render.vertices.Select(v => v - Vector3.right).ToArray(),
+                    triangles = new[] { 2, 3, 1, 0, 1, 2, 0, 2, 3 }
+                };
+                var first = new Material(Shader.Find("Hidden/InternalErrorShader")) { name = "First" };
+                var second = new Material(first) { name = "Second" };
+                AssetDatabase.CreateAsset(render, folder + "/Compiled/VertexGeometry.asset");
+                AssetDatabase.AddObjectToAsset(collision, render);
+                AssetDatabase.AddObjectToAsset(first, render);
+                AssetDatabase.AddObjectToAsset(second, render);
+                AssetDatabase.SaveAssetIfDirty(render);
+
+                var world = new GameObject("World") { isStatic = true };
+                SceneManager.MoveGameObjectToScene(world, scene);
+                world.AddComponent<MeshFilter>().sharedMesh = render;
+                world.AddComponent<MeshRenderer>().sharedMaterials = new[] { first, second };
+                var child = new GameObject("Collision") { isStatic = true };
+                SceneManager.MoveGameObjectToScene(child, scene);
+                child.transform.SetParent(world.transform, false);
+                child.transform.localPosition = Vector3.right;
+                child.AddComponent<MeshCollider>().sharedMesh = collision;
+                Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+                Assert.That(MapGeneratedGeometryUtility.FinalizeMeshes(scene, scenePath, out var message), Is.True, message);
+                Assert.That(render.isReadable, Is.False);
+                Assert.That(collision.isReadable, Is.True);
+                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+                MapTestScenes.Close(scene);
+                scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+                var provider = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<SurfaceProvider>()).Single();
+                provider.Initialize(provider.GetComponent<MeshCollider>());
+                Assert.That(provider.GetMaterial(0), Is.EqualTo(second), "Independent winding and child transform");
+                Assert.That(provider.GetMaterial(1), Is.EqualTo(first));
+                Assert.That(provider.GetMaterial(2), Is.EqualTo(first), "Unmatched triangle");
+                Assert.That(provider.GetMaterial(-1), Is.EqualTo(first), "Hit without a triangle");
+                Assert.That(provider.GetMaterial(3), Is.EqualTo(first), "Index outside the table");
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded) MapTestScenes.Close(scene);
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
         [TestCase(false, 1, false, false)]
         [TestCase(true, 1, false, true)]
-        [TestCase(false, 2, false, true)]
+        [TestCase(false, 2, false, false)]
         [TestCase(false, 1, true, true)]
         public void FinalizationReleasesOnlyRenderMeshesWithoutRuntimeReaders(
             bool collision, int materialCount, bool moving, bool expectedReadable)

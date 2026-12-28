@@ -10,6 +10,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Vellocet.Framework.Runtime.Content.Surfaces;
 using Object = UnityEngine.Object;
 
 namespace Vellocet.Sdk.Editor.Maps
@@ -138,17 +139,36 @@ namespace Vellocet.Sdk.Editor.Maps
             if (!Validate(scene, out message)) return false;
             var path = MapEditorPathUtility.GetSceneDataFolderAssetPath(compiledScenePath) + "/VertexGeometry.asset";
             var filters = MapSceneTraversalUtility.GetComponents<MeshFilter>(scene);
-            var keepReadable = new HashSet<Mesh>(MapSceneTraversalUtility.GetComponents<MeshCollider>(scene)
-                .Select(collider => collider.sharedMesh).Concat(MapSceneTraversalUtility.GetComponents<SkinnedMeshRenderer>(scene)
+            var colliders = MapSceneTraversalUtility.GetComponents<MeshCollider>(scene);
+            var keepReadable = new HashSet<Mesh>(colliders.Select(collider => collider.sharedMesh)
+                .Concat(MapSceneTraversalUtility.GetComponents<SkinnedMeshRenderer>(scene)
                     .Select(renderer => renderer.sharedMesh)));
             foreach (var filter in filters)
             {
-                var renderer = filter.GetComponent<MeshRenderer>();
-                // SurfaceProvider maps collision triangles to render submeshes when materials differ.
-                if (!renderer || renderer.sharedMaterials.Length > 1 || !filter.gameObject.isStatic ||
+                if (!filter.GetComponent<MeshRenderer>() || !filter.gameObject.isStatic ||
                     MapRendererOptimizationUtility.HasRuntimeMotionRisk(filter.transform))
                     keepReadable.Add(filter.sharedMesh);
             }
+            // Only a mesh collider can supply a triangle index. Box-only renderers need no table.
+            var baked = 0;
+            foreach (var collider in colliders)
+            {
+                if (!collider.sharedMesh) continue;
+                var renderer = collider.GetComponentInParent<Renderer>(true);
+                if (!renderer || !renderer.TryGetComponent<MeshFilter>(out var filter)) continue;
+                var render = filter.sharedMesh;
+                if (!render || !render.isReadable || keepReadable.Contains(render) ||
+                    AssetDatabase.GetAssetPath(render) != path || renderer.sharedMaterials.Length <= 1)
+                    continue;
+
+                if (MapRendererOptimizationUtility.HasRuntimeMotionRisk(collider.transform) ||
+                    !SurfaceProvider.TryBakeMaterialSlots(collider, filter))
+                    keepReadable.Add(render);
+                else
+                    baked++;
+            }
+            if (baked > 0) EditorSceneManager.MarkSceneDirty(scene);
+
             var count = 0;
             foreach (var mesh in filters.Select(filter => filter.sharedMesh).Where(mesh => mesh && mesh.isReadable &&
                          !keepReadable.Contains(mesh) && AssetDatabase.GetAssetPath(mesh) == path).Distinct())
@@ -159,7 +179,7 @@ namespace Vellocet.Sdk.Editor.Maps
                 count++;
             }
             if (count > 0) AssetDatabase.SaveAssetIfDirty(new GUID(AssetDatabase.AssetPathToGUID(path)));
-            message = $"Released CPU readability for {count} generated render mesh(es); collision, moving and multi-material meshes stay readable.";
+            message = $"Released CPU readability for {count} generated render mesh(es); baked {baked} collision-to-material table(s).";
             return true;
         }
 
