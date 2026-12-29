@@ -50,7 +50,7 @@ namespace Vellocet.Sdk.Editor.Maps
             error = null;
             if (!map || map.IsAddon) { error = "Select a base map definition."; return false; }
             if (!ModeCatalog.TryResolveMapMode(map.id, out _))
-            { error = "Map ID must be lowercase and begin with a registered mode prefix followed by '_' and a name."; return false; }
+            { error = "Map ID must be lowercase and begin with a valid prefix followed by '_' and a name."; return false; }
             var path = AssetDatabase.GetAssetPath(map);
             if (!path.StartsWith("Assets/", StringComparison.Ordinal))
             { error = "Save the map definition under Assets."; return false; }

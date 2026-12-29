@@ -115,11 +115,15 @@ namespace Vellocet.Sdk
             if (!Addons.AddonFilePolicy.TryGetCanonicalContentId(mapId, out _)) return false;
             var separator = mapId.IndexOf('_');
             if (separator <= 0 || separator == mapId.Length - 1) return false;
-            var prefix = mapId.Substring(0, separator);
+            if (!MapPrefixPolicy.TryNormalize(mapId.Substring(0, separator), out var prefix)) return false;
             foreach (var mode in Modes)
                 if (string.Equals(mode.MapIdPrefix, prefix, StringComparison.Ordinal))
                 { modeId = mode.Id; return true; }
-            return false;
+
+            // A server can supply a mode the authoring SDK has never seen.
+            // Keep its prefix as a lookup token, without registering or trusting a script.
+            modeId = prefix;
+            return true;
         }
 
         public static string ResolveMapIdPrefix(string modeId, string fallbackModeId = null)

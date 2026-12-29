@@ -13,7 +13,7 @@ namespace Vellocet.Sdk
         public virtual string ResolveMapMode(string mapId, string requestedModeId = null)
         {
             if (!ModeCatalog.TryResolveMapMode(mapId, out var mode))
-                throw new ArgumentException($"Map '{mapId}' needs a registered mode prefix and a name.", nameof(mapId));
+                throw new ArgumentException($"Map '{mapId}' needs a valid prefix followed by '_' and a name.", nameof(mapId));
             if (!string.IsNullOrWhiteSpace(requestedModeId) && requestedModeId != mode)
                 throw new ArgumentException($"Map '{mapId}' requires mode '{mode}', not '{requestedModeId}'.");
             return mode;

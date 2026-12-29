@@ -210,7 +210,9 @@ namespace Vellocet.Sdk.Editor.Tests
         }
 
         [TestCase("../escape")]
-        [TestCase("unknown_example")]
+        [TestCase("unknown")]
+        [TestCase("unknown_")]
+        [TestCase("unknown__example")]
         [TestCase("NM_example")]
         [TestCase("")]
         public void InvalidIdsCannotReachFileOperations(string id)
@@ -218,6 +220,15 @@ namespace Vellocet.Sdk.Editor.Tests
             var map = Create("MapDefinition.asset");
             map.id = id;
             Assert.That(BaseMapAuthoring.TryValidateIdentityAndFolder(map, out _), Is.False);
+        }
+
+        [TestCase("bo_blackout_test", "bo")]
+        [TestCase("custom42_arena", "custom42")]
+        public void CustomPrefixIsAnUnregisteredModeToken(string id, string prefix)
+        {
+            Assert.That(SdkGame.Current.ResolveMapMode(id), Is.EqualTo(prefix));
+            Assert.That(ModeCatalog.TryResolveId(prefix, out _), Is.False);
+            Assert.Throws<System.ArgumentException>(() => SdkGame.Current.ResolveMapMode(id, "different"));
         }
 
         [Test]

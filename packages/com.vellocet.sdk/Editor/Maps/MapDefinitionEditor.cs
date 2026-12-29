@@ -26,7 +26,7 @@ namespace Vellocet.Sdk.Editor.Maps
                     EditorGUILayout.PropertyField(serializedObject.FindProperty(name));
                 if (ModeCatalog.TryResolveMapMode(map.id, out var mode))
                     EditorGUILayout.LabelField("Mode (from ID)", ModeCatalog.ResolveDisplayName(mode));
-                else EditorGUILayout.HelpBox("Use a registered mode prefix in the ID, such as " +
+                else EditorGUILayout.HelpBox("Use a lowercase prefix and a name, such as custom_example, " +
                     string.Join(", ", ModeCatalog.All.Select(item => item.MapIdPrefix + "_example")), MessageType.Info);
 
                 if (BaseMapAuthoring.IsVertexOwned(map))

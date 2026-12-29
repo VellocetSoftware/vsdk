@@ -409,6 +409,8 @@ namespace Vellocet.Sdk.Tests
         {
             Assert.That(MapBuildArtifactPlanner.NormalizeDefaultModeId("Community.Custom_Mode"),
                 Is.EqualTo("community.custom_mode"));
+            Assert.That(MapBuildArtifactPlanner.BuildCanonicalAddonMapId("bo", "Blackout Test"),
+                Is.EqualTo("bo_blackout_test"));
             Assert.That(MapBuildArtifactPlanner.BuildMapId("CM", "Castle Run"),
                 Is.EqualTo("cm_castle_run"));
 

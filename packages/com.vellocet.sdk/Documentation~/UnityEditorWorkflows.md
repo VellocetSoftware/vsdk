@@ -9,8 +9,11 @@ in Framework, the SDK, and Vertex; games register their content and build polici
 2. In that folder, choose **Assets > Create > Vellocet > Maps > Map Definition**.
 3. Set the ID, display name, author, version, and optional thumbnail and 1024 × 256 loading-screen logo (`logoReference`). Assign the
    saved scene to **Authoring Scene** in the normal Inspector.
-4. Give the ID a registered mode prefix and a name, for example `sb_example`
-   in Grimwar or `nm_example` in ANEURISM IV. The Inspector shows the resolved mode.
+4. Use `prefix_name` for the ID. Built-in prefixes such as `sb` in Grimwar and
+   `nm` in ANEURISM IV select their usual modes. You can also choose your own
+   prefix, such as `bo` in `bo_blackout_test`. Match it to the VMod's
+   `gameMode.mapPrefix`. The SDK can build the map without the mod installed.
+   The server still checks the script and its approval before running it.
 5. Save open scenes and choose **Compile Map** in the Inspector, its context menu,
    or **Tools > Vellocet > Content > Maps > Compile Map**.
 

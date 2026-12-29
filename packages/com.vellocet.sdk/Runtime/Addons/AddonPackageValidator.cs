@@ -426,7 +426,7 @@ namespace Vellocet.Sdk.Addons
             if (!ModeCatalog.TryResolveMapMode(content.id, out var resolvedMode) ||
                 !string.IsNullOrEmpty(map.defaultModeId) && map.defaultModeId != resolvedMode)
             {
-                error = $"Map '{content.id}' needs a registered mode prefix matching its legacy mode metadata.";
+                error = $"Map '{content.id}' needs a valid prefix and name matching its mode metadata.";
                 return false;
             }
 

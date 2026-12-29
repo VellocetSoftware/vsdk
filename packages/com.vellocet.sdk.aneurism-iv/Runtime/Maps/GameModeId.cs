@@ -23,15 +23,23 @@ namespace Vellocet.Sdk.Aneurism
         public static bool TryResolve(string mapName, out GameModeId mode)
         {
             mode = default;
-            if (!ModeCatalog.TryResolveMapMode(mapName, out var resolved)) return false;
+            if (!ModeCatalog.TryResolveMapMode(mapName, out _)) return false;
             for (var index = 0; index < Descriptors.Count; index++)
-                if (Descriptors[index].Id == resolved) { mode = (GameModeId)index; return true; }
-            return false;
+                if (mapName.StartsWith(Descriptors[index].MapIdPrefix + "_", StringComparison.Ordinal))
+                {
+                    mode = (GameModeId)index;
+                    return true;
+                }
+
+            // Custom modes use the networked arena prefab. The server selects
+            // the approved rules by the original map prefix, independently of this prefab.
+            mode = GameModeId.GunGame;
+            return true;
         }
 
         public static string CanonicalId(GameModeId mode) => Descriptors[(int)mode].Id;
 
         public static GameModeId Resolve(string mapName) => TryResolve(mapName, out var mode) ? mode :
-            throw new ArgumentException($"Map '{mapName}' needs a mode prefix: nm_, cd_, or gg_.", nameof(mapName));
+            throw new ArgumentException($"Map '{mapName}' needs a valid prefix followed by '_' and a name.", nameof(mapName));
     }
 }

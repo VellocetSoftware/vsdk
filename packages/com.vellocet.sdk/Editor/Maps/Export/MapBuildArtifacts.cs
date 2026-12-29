@@ -44,7 +44,7 @@ namespace Vellocet.Sdk.Editor.Maps
         {
             if (ModeCatalog.TryGetByCanonicalId(modeId, out var descriptor))
                 return MapPrefixPolicy.NormalizeOrEmpty(descriptor.MapIdPrefix);
-            return string.Empty;
+            return MapPrefixPolicy.NormalizeOrEmpty(modeId);
         }
 
         public static string BuildMapId(string mapPrefix, string mapSlug)
