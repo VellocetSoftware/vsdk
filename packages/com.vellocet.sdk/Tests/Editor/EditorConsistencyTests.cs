@@ -224,6 +224,8 @@ namespace Vellocet.Sdk.Editor.Tests
 
         [TestCase("bo_blackout_test", "bo")]
         [TestCase("custom42_arena", "custom42")]
+        [TestCase("1v1_yard", "1v1")]
+        [TestCase("communitydeathmatch_station", "communitydeathmatch")]
         public void CustomPrefixIsAnUnregisteredModeToken(string id, string prefix)
         {
             Assert.That(SdkGame.Current.ResolveMapMode(id), Is.EqualTo(prefix));

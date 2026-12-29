@@ -38,21 +38,21 @@ namespace Vellocet.Sdk
         }
     }
 
-    /// <summary>Short map-prefix convention, such as koth, as, or ze.</summary>
+    /// <summary>The first alphanumeric segment of a map ID, such as koth, bo, or 1v1.</summary>
     public static class MapPrefixPolicy
     {
-        public const int MaximumLength = 16;
+        public const int MaximumLength = ModeIdPolicy.MaximumLength;
 
         public static bool TryNormalize(string value, out string normalized)
         {
             normalized = (value ?? string.Empty).Trim().ToLowerInvariant();
-            if (normalized.Length is < 1 or > MaximumLength || normalized[0] is < 'a' or > 'z')
+            if (normalized.Length is < 1 or > MaximumLength)
             {
                 normalized = string.Empty;
                 return false;
             }
 
-            for (var i = 1; i < normalized.Length; i++)
+            for (var i = 0; i < normalized.Length; i++)
             {
                 var c = normalized[i];
                 if (c is >= 'a' and <= 'z' || c is >= '0' and <= '9')

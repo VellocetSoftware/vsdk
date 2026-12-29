@@ -11,7 +11,8 @@ in Framework, the SDK, and Vertex; games register their content and build polici
    saved scene to **Authoring Scene** in the normal Inspector.
 4. Use `prefix_name` for the ID. Built-in prefixes such as `sb` in Grimwar and
    `nm` in ANEURISM IV select their usual modes. You can also choose your own
-   prefix, such as `bo` in `bo_blackout_test`. Match it to the VMod's
+   prefix using lowercase letters and digits, such as `bo` in `bo_blackout_test`
+   or `1v1` in `1v1_yard`. Match it to the VMod's
    `gameMode.mapPrefix`. The SDK can build the map without the mod installed.
    The server still checks the script and its approval before running it.
 5. Save open scenes and choose **Compile Map** in the Inspector, its context menu,
