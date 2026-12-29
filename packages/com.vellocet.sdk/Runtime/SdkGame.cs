@@ -47,11 +47,15 @@ namespace Vellocet.Sdk
         public virtual bool AllowsComponent(string typeName, string assemblyName) => false;
     }
 
+#if UNITY_5_3_OR_NEWER
     [Unity.Scripting.LifecycleManagement.AutoStaticsCleanup]
+#endif
     public static partial class SdkGame
     {
         // The installed profile also serves editor imports between play sessions.
+#if UNITY_5_3_OR_NEWER
         [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
         private static SdkGameDefinition _current;
         public static SdkGameDefinition Current => _current ??
             throw new InvalidOperationException("Install a Vellocet game authoring package before using the SDK.");

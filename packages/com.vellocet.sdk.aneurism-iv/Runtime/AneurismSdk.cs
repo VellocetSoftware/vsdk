@@ -41,7 +41,7 @@ namespace Vellocet.Sdk.Aneurism
             }
         }
         public override string DefaultModeId => "nightmare";
-        public override bool SupportsExternalMods => false;
+        public override bool SupportsExternalMods => true;
         public override string DocumentationSection => "ANEURISM_IV";
         public override IReadOnlyList<Vertex.Contracts.GlobalSignalDefinition> AdditionalGlobalEvents => GlobalEvents;
         private static readonly Vertex.Contracts.GlobalSignalDefinition[] GlobalEvents =
