@@ -56,7 +56,7 @@ namespace Vellocet.Sdk.Aneurism.Tests
             Assert.That(sdk.GetType("Vellocet.Sdk.VSig.VSigGlobalEvents+Gravewar"), Is.Null);
             Assert.That(VSig.VSigGlobalEvents.Catalog.Signals.Any(signal => signal.Source == "gravewar"), Is.False);
             Assert.That(Addons.AddonMedia.AudioType, Is.EqualTo("stereoform.event"));
-            Assert.That(SdkGame.Current.SupportsExternalMods, Is.False);
+            Assert.That(SdkGame.Current.SupportsExternalMods, Is.True);
             Assert.That(ModeIdPolicy.SafeFallbackModeId, Is.EqualTo("nightmare"));
             Assert.That(Maps.MapMusicSets.Name(default), Is.EqualTo("Unassigned"));
             Assert.That(Maps.MapMusicSets.TryParse("Compound", out _), Is.False);
