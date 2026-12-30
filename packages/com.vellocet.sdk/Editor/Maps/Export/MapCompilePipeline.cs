@@ -16,6 +16,7 @@ using Vellocet.Framework.Editor.Spatial;
 using Vellocet.Sdk.Editor.VSig;
 using Vellocet.Sdk.Maps;
 using Vellocet.Sdk.Utilities;
+using MapOcclusion = Vertex.Contracts.MapOcclusion;
 using Object = UnityEngine.Object;
 
 namespace Vellocet.Sdk.Editor.Maps
@@ -378,6 +379,12 @@ namespace Vellocet.Sdk.Editor.Maps
                     : MapCompilePassResult.Fail(message));
 
             yield return new DelegateMapCompilePass(
+                "map-occlusion",
+                0.972f,
+                "Applying map occlusion culling.",
+                ctx => ApplyOcclusion(ctx.Scene, ctx.Options?.Occlusion ?? MapOcclusion.Gpu));
+
+            yield return new DelegateMapCompilePass(
                 "finalize-generated-meshes",
                 0.975f,
                 "Finalizing generated render mesh memory.",
@@ -393,6 +400,40 @@ namespace Vellocet.Sdk.Editor.Maps
                     ? MapCompilePassResult.Pass(message)
                     : MapCompilePassResult.Fail(message));
         }
+
+        // Unity 6.7 still supports the baked path. Keep the legacy API confined to this pass.
+#pragma warning disable CS0618
+        internal static MapCompilePassResult ApplyOcclusion(Scene scene, MapOcclusion mode)
+        {
+            // Unity's static culling API operates on every loaded scene.
+            if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene() != scene)
+                return MapCompilePassResult.Fail("Occlusion requires the compiled scene to be open alone.");
+            if (!Enum.IsDefined(typeof(MapOcclusion), mode))
+                return MapCompilePassResult.Fail("Invalid map occlusion mode.");
+
+            var roots = scene.GetRootGameObjects();
+            var host = roots.SelectMany(root => root.GetComponentsInChildren<MapRuntimeDependencies>(true)).SingleOrDefault();
+            if (!host) return MapCompilePassResult.Fail("Missing map runtime dependencies.");
+            host.Occlusion = mode;
+            EditorUtility.SetDirty(host);
+
+            StaticOcclusionCulling.Clear();
+            if (mode is MapOcclusion.Baked or MapOcclusion.GpuAndBaked)
+            {
+                foreach (var root in roots)
+                foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    var flags = GameObjectUtility.GetStaticEditorFlags(renderer.gameObject);
+                    if (!renderer.staticShadowCaster || (flags & StaticEditorFlags.ContributeGI) == 0) continue;
+                    GameObjectUtility.SetStaticEditorFlags(renderer.gameObject,
+                        flags | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+                }
+                if (!StaticOcclusionCulling.Compute())
+                    return MapCompilePassResult.Fail("Visibility bake failed. Check for static geometry or choose GPU or None.");
+            }
+            return MapCompilePassResult.Pass($"Map occlusion: {mode}.");
+        }
+#pragma warning restore CS0618
 
         private static bool ValidateRuntimeDependencies(MapCompileContext context, out string message)
         {

@@ -14,6 +14,7 @@ using UnityEngine.SceneManagement;
 using Vellocet.Foundation.Editor;
 using Vellocet.Sdk.Editor.Maps;
 using Vellocet.Sdk.Maps;
+using Vertex.Contracts;
 
 namespace Vellocet.Sdk.Editor.Tests
 {
@@ -45,6 +46,32 @@ namespace Vellocet.Sdk.Editor.Tests
             AssetDatabase.DeleteAsset(_folder);
             if (_setup.Length > 0 && System.Array.TrueForAll(_setup, scene => !string.IsNullOrEmpty(scene.path) && File.Exists(scene.path)))
                 EditorSceneManager.RestoreSceneManagerSetup(_setup);
+        }
+
+        [Test]
+        public void OcclusionSelectionReplacesPreviousVisibilityData()
+        {
+            var scene = SceneManager.GetActiveScene();
+            var host = new GameObject("Runtime").AddComponent<MapRuntimeDependencies>();
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.localScale = new Vector3(12, 12, 1);
+            wall.GetComponent<MeshRenderer>().staticShadowCaster = true;
+            GameObjectUtility.SetStaticEditorFlags(wall, StaticEditorFlags.ContributeGI);
+            var moving = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            moving.GetComponent<MeshRenderer>().staticShadowCaster = false;
+            GameObjectUtility.SetStaticEditorFlags(moving, StaticEditorFlags.ContributeGI);
+            Assert.That(host.Occlusion, Is.EqualTo(MapOcclusion.Gpu));
+            foreach (var mode in new[] { MapOcclusion.Baked, MapOcclusion.None, MapOcclusion.GpuAndBaked, MapOcclusion.Gpu })
+            {
+                var result = MapCompilePassFactory.ApplyOcclusion(scene, mode);
+                Assert.That(result.Success, Is.True, result.Message);
+                Assert.That(host.Occlusion, Is.EqualTo(mode));
+                Assert.That(GameObjectUtility.GetStaticEditorFlags(moving), Is.EqualTo(StaticEditorFlags.ContributeGI));
+                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
+                var linked = AssetDatabase.GetDependencies(scene.path, false)
+                    .Any(path => path.EndsWith("/OcclusionCullingData.asset", StringComparison.Ordinal));
+                Assert.That(linked, Is.EqualTo(mode is MapOcclusion.Baked or MapOcclusion.GpuAndBaked), mode.ToString());
+            }
         }
 
         [UnityTest]

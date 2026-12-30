@@ -12,6 +12,7 @@ using UnityEngine.Splines;
 using Vellocet.Sdk.Entities;
 using Vellocet.Sdk.Entities.Base;
 using Vellocet.Sdk.Editor.Maps;
+using Vellocet.Sdk.Maps;
 using Vertex.Contracts;
 using Vertex.Unity;
 using Vertex.Unity.Editor;
@@ -163,6 +164,8 @@ namespace Vellocet.Sdk.Editor.Entities
                 { path = Path(transform), component = component ? component.GetType().FullName : "capture", action = action, detail = detail });
             }
             result.Map = new MapAsset { MapId = options.MapId, MetersPerUnit = 1, LightmapBake = CaptureLightmapBake(scene),
+                Occlusion = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MapRuntimeDependencies>(true))
+                    .Select(host => host.Occlusion).FirstOrDefault(),
                 Containers = containers.ToArray(), Objects = objects.ToArray() };
             return result;
         }

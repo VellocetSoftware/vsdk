@@ -86,6 +86,7 @@ namespace Vellocet.Sdk.Editor.Maps
                 map = BaseMapCompile.Compile(settings, map, sourcePath, new MapCompiler.CompileOptions
                 {
                     BakePolicy = job.Game.Baking,
+                    Occlusion = parsed.Occlusion,
                     LightmapQuality = VertexBakePolicy.Quality(lightmaps),
                     SkipLightingBake = lightmaps == "None",
                     RequireNonDevelopmentBuild = true,
