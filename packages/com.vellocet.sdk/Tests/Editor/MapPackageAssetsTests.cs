@@ -266,7 +266,8 @@ namespace Vellocet.Sdk.Tests.Editor
             if (AssetDatabase.IsValidFolder(UnityBuildProtocol.AssetRoot)) Assert.Ignore("A package workspace is already in use.");
             var root = "Assets/VertexTerrainCheck-" + Guid.NewGuid().ToString("N");
             var setup = EditorSceneManager.GetSceneManagerSetup();
-            var previousSettings = AddressableAssetSettingsDefaultObject.Settings;
+            AddressableAssetSettings settings = null;
+            AddressableAssetGroup group = null;
             try
             {
                 AssetDatabase.CreateFolder("Assets", Path.GetFileName(root));
@@ -291,11 +292,6 @@ namespace Vellocet.Sdk.Tests.Editor
                 profile.catalogId = "checks.terrain";
                 profile.folders = new[] { new VertexAssetFolder { folder = root + "/Base", ownership = "base" } };
                 AssetDatabase.CreateAsset(profile, root + "/Profile.asset");
-                var settings = AddressableAssetSettings.Create(root + "/Settings", "Settings", false, true);
-                AddressableAssetSettingsDefaultObject.Settings = settings;
-                var group = settings.CreateGroup("Installed", false, false, false, null, typeof(BundledAssetGroupSchema));
-                foreach (var texture in textures)
-                    settings.CreateOrMoveEntry(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(texture)), group).address = texture.name;
                 AssetDatabase.SaveAssets();
                 string Key(int i) => "asset:checks.terrain/" + VertexAssetCatalogExporter.NativeId(materials[i]);
                 var map = new MapAsset
@@ -324,6 +320,11 @@ namespace Vellocet.Sdk.Tests.Editor
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                 var scenePath = UnityBuildProtocol.AssetRoot + "/Output/Terrain.unity";
                 Assert.That(EditorSceneManager.SaveScene(scene, scenePath), Is.True);
+                // Persisted test groups are imported into the host project's catalog by the Addressables postprocessor.
+                settings = AddressableAssetSettings.Create(root + "/Settings", "Settings", false, false);
+                group = settings.CreateGroup("Installed", false, false, false, null);
+                foreach (var texture in textures)
+                    settings.CreateOrMoveEntry(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(texture)), group).address = texture.name;
                 new MapPackageAssets(new[] { profile }, settings).Prepare(scene);
                 scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
                 var binding = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MapBinding>()).Single();
@@ -345,7 +346,8 @@ namespace Vellocet.Sdk.Tests.Editor
             {
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 AssetDatabase.DeleteAsset(UnityBuildProtocol.AssetRoot); AssetDatabase.DeleteAsset(root);
-                AddressableAssetSettingsDefaultObject.Settings = previousSettings;
+                if (group) Object.DestroyImmediate(group);
+                if (settings) Object.DestroyImmediate(settings);
                 if (setup.Any(s => s.isActive && s.isLoaded)) EditorSceneManager.RestoreSceneManagerSetup(setup);
             }
         }
