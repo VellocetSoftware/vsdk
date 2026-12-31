@@ -8,6 +8,8 @@
 
 ## Unreleased
 
+- Both game SDKs target VMod API 18. Choose [Standard Panels or VUI](https://developer.vellocetsoftware.com/vmod/panels/) per panel. Use `ModPanelSpec.Sections` for host layouts or `ModPanelSpec.VUI` for packaged XML with optional CSS and named bindings. Both SDKs validate and package declared VUI files in standalone and map VMods.
+
 - Use the CoreCLR desktop and server backend for map exports.
 - Pre-bake generated ProBuilder and Vertex collider meshes and drop retired realtime GI state from bake snapshots.
 
@@ -55,13 +57,13 @@
 
 - Targets Grimwar ModApi 13 and add-on schema 9.
 - Adds manifest authoring support for operator-granted HTTPS audio streams.
-- Adds host-rendered panels with readouts, audio controls, actions, and bounded text input.
+- Adds Standard Panels with readouts, audio controls, actions, and bounded text input.
 
 ## 1.7.0
 
 - Targets Grimwar ModApi 12 and add-on schema 9.
 - Adds authoring support for manifest-declared, operator-granted JSON HTTPS resources and consented external links.
-- Generates server-only VMods. The host continues to load API 11 packages.
+- Generates server-only VMods.
 
 ## 1.6.0
 
