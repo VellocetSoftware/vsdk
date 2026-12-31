@@ -163,13 +163,14 @@ static void Validate(JsonElement mod, IReadOnlyDictionary<string, byte[]> files,
     var utf8 = new UTF8Encoding(false, true);
     var sources = paths.Select(path =>
     {
-        if ((!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".csx", StringComparison.OrdinalIgnoreCase)) ||
-            files[path].Length > 512 * 1024) throw new InvalidDataException("Invalid or oversized C# source: " + path);
+        if (!ModSources.Supports(path) || files[path].Length > 512 * 1024)
+            throw new InvalidDataException("Invalid or oversized VMod source: " + path);
         return utf8.GetString(files[path]);
     }).ToArray();
     if (paths.Sum(path => (long)files[path].Length) > 2 * 1024 * 1024) throw new InvalidDataException("VMod sources exceed 2 MiB.");
-    if (!ModSourceGuard.Validate(api, paths, sources, out var policyErrors)) throw new InvalidDataException(string.Join("\n", policyErrors));
-    var trees = sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, path: paths[index]));
+    var parsed = ModSources.Parse(paths, sources);
+    if (!ModSourceGuard.Validate(api, parsed.CodePaths, parsed.Code, out var policyErrors)) throw new InvalidDataException(string.Join("\n", policyErrors));
+    var trees = parsed.Code.Select((source, index) => CSharpSyntaxTree.ParseText(source, path: parsed.CodePaths[index]));
     var references = new[] { "References/netstandard.dll", "Vellocet.VMod.dll" }.Select(path =>
         MetadataReference.CreateFromFile(Path.Combine(AppContext.BaseDirectory, path)));
     var compilation = CSharpCompilation.Create(id, trees, references,
