@@ -48,32 +48,6 @@ namespace Vellocet.Sdk.Editor.Tests
                 EditorSceneManager.RestoreSceneManagerSetup(_setup);
         }
 
-        [Test]
-        public void OcclusionSelectionReplacesPreviousVisibilityData()
-        {
-            var scene = SceneManager.GetActiveScene();
-            var host = new GameObject("Runtime").AddComponent<MapRuntimeDependencies>();
-            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            wall.transform.localScale = new Vector3(12, 12, 1);
-            wall.GetComponent<MeshRenderer>().staticShadowCaster = true;
-            GameObjectUtility.SetStaticEditorFlags(wall, StaticEditorFlags.ContributeGI);
-            var moving = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            moving.GetComponent<MeshRenderer>().staticShadowCaster = false;
-            GameObjectUtility.SetStaticEditorFlags(moving, StaticEditorFlags.ContributeGI);
-            Assert.That(host.Occlusion, Is.EqualTo(MapOcclusion.Gpu));
-            foreach (var mode in new[] { MapOcclusion.Baked, MapOcclusion.None, MapOcclusion.GpuAndBaked, MapOcclusion.Gpu })
-            {
-                var result = MapCompilePassFactory.ApplyOcclusion(scene, mode);
-                Assert.That(result.Success, Is.True, result.Message);
-                Assert.That(host.Occlusion, Is.EqualTo(mode));
-                Assert.That(GameObjectUtility.GetStaticEditorFlags(moving), Is.EqualTo(StaticEditorFlags.ContributeGI));
-                Assert.That(EditorSceneManager.SaveScene(scene), Is.True);
-                var linked = AssetDatabase.GetDependencies(scene.path, false)
-                    .Any(path => path.EndsWith("/OcclusionCullingData.asset", StringComparison.Ordinal));
-                Assert.That(linked, Is.EqualTo(mode is MapOcclusion.Baked or MapOcclusion.GpuAndBaked), mode.ToString());
-            }
-        }
-
         [UnityTest]
         public IEnumerator SuccessfulCompilationActivatesDraftBeforePublicationAndPreservesSource() => CompileAndRollback(false);
 
@@ -119,6 +93,8 @@ namespace Vellocet.Sdk.Editor.Tests
                         Assert.That(compiled.compilationReceiptPath, Is.EqualTo(receiptPath));
                         Assert.That(compiled.sceneReference.AssetGUID, Is.EqualTo(sceneGuid));
                     }
+                    Assert.That(AssetDatabase.GetDependencies(compiled.compiledScenePath).Any(path =>
+                        path.EndsWith("/OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase)), Is.False);
                     Assert.That(compiled.Enabled, Is.True);
                     Assert.That(compiled.IsDraft, Is.False);
                     Assert.That(BaseMapAuthoring.TryValidateCompiled(compiled, out var error), Is.True, error);

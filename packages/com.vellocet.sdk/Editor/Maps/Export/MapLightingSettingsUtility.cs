@@ -115,6 +115,11 @@ namespace Vellocet.Sdk.Editor.Maps
             if (!settings)
                 return;
 
+            using var serialized = new SerializedObject(settings);
+            serialized.FindProperty("m_LightmapSizeFixed").boolValue = true;
+            serialized.FindProperty("m_UseMipmapLimits").boolValue = false;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+
             switch (quality)
             {
                 case MapLightmapQuality.Low:

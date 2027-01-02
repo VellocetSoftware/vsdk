@@ -219,7 +219,6 @@ namespace Vellocet.Sdk.Editor.Maps
                 MapCompilationReceipt.VertexContentKind, outputPath, new MapCompiler.CompileOptions
                 {
                     LightmapQuality = VertexBakePolicy.Quality(lightmaps), BakePolicy = context.Job.Game.Baking,
-                    Occlusion = map.Occlusion,
                     RequireNonDevelopmentBuild = true, CompressLightmaps = map.Environment?.CompressLightmaps,
                     SkipLightingBake = lightmaps == "None", SkipSpatialOctreeBake = false,
                     SyncBakedArtifactsToAuthoring = false, FinalizeLegacyGeometry = false,

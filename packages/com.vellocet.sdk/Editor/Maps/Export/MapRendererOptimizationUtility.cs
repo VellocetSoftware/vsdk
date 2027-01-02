@@ -29,6 +29,11 @@ namespace Vellocet.Sdk.Editor.Maps
 
             var renderers = CollectRenderers(scene);
             var summary = new Summary(renderers.Count);
+            var meshes = new HashSet<Mesh>();
+            var materials = new HashSet<Material>();
+            var slots = new List<Material>();
+            int instances = 0, submeshes = 0;
+            long triangles = 0;
             var dirty = NormalizeMovingBrushHierarchies(scene, ref summary);
 
             foreach (var renderer in renderers)
@@ -37,12 +42,27 @@ namespace Vellocet.Sdk.Editor.Maps
                     continue;
 
                 dirty |= NormalizeRenderer(renderer, ref summary);
+                if (renderer is not MeshRenderer || !renderer.TryGetComponent<MeshFilter>(out var filter) ||
+                    !filter.sharedMesh) continue;
+
+                var mesh = filter.sharedMesh;
+                meshes.Add(mesh);
+                instances++;
+                submeshes += mesh.subMeshCount;
+                for (var i = 0; i < mesh.subMeshCount; i++)
+                    if (mesh.GetTopology(i) == MeshTopology.Triangles)
+                        triangles += mesh.GetIndexCount(i) / 3;
+                renderer.GetSharedMaterials(slots);
+                foreach (var material in slots)
+                    if (material) materials.Add(material);
             }
 
             if (dirty)
                 EditorSceneManager.MarkSceneDirty(scene);
 
-            message = summary.BuildMessage();
+            message = summary.BuildMessage() +
+                $" Map geometry: {instances} mesh renderers, {meshes.Count} unique meshes, {materials.Count} materials, " +
+                $"{submeshes} submeshes, {triangles} triangles before culling.";
             return true;
         }
 

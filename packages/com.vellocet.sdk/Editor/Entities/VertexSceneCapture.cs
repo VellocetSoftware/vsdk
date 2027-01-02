@@ -164,8 +164,6 @@ namespace Vellocet.Sdk.Editor.Entities
                 { path = Path(transform), component = component ? component.GetType().FullName : "capture", action = action, detail = detail });
             }
             result.Map = new MapAsset { MapId = options.MapId, MetersPerUnit = 1, LightmapBake = CaptureLightmapBake(scene),
-                Occlusion = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MapRuntimeDependencies>(true))
-                    .Select(host => host.Occlusion).FirstOrDefault(),
                 Containers = containers.ToArray(), Objects = objects.ToArray() };
             return result;
         }

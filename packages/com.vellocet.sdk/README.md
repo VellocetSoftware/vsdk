@@ -28,8 +28,8 @@ GUI and style code. Other editor/runtime folders group their matching features.
 Map bake synchronization stores lightmap textures, reflection textures and probe
 payloads once, under `Generated/Bakes/<baking-scene-guid>/` beside the authoring
 scene. Moving those assets preserves their Unity GUIDs and importer settings.
-Source and compiled scenes keep separate lighting, probe-set, navigation and
-occlusion metadata while referencing the shared payloads. A skipped-lighting
+Source and compiled scenes keep separate lighting, probe-set and navigation
+metadata while referencing the shared payloads. A skipped-lighting
 compile reuses them. Rebaking keeps earlier payloads intact for scenes that still
 reference them; remove old generations only after checking dependencies. Keep the shared bake folder when pruning old compiled-scene folders.
 

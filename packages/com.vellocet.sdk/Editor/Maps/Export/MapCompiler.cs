@@ -557,7 +557,6 @@ namespace Vellocet.Sdk.Editor.Maps
 
         public sealed class CompileOptions
         {
-            public Vertex.Contracts.MapOcclusion Occlusion { get; set; }
             public Vertex.Contracts.GameBakePolicy BakePolicy { get; set; }
             public MapLightmapQuality LightmapQuality { get; set; } = MapLightmapQuality.Medium;
             public bool RequireNonDevelopmentBuild { get; set; }
