@@ -15,6 +15,7 @@
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Universal.Editor",
     "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.GPUDriven.Runtime",
     "Unity.Newtonsoft.Json",
     "Vellocet.Stereoform",
     "Vellocet.Spatial",
