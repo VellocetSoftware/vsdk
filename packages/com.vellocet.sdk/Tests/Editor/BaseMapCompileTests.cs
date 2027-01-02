@@ -93,8 +93,8 @@ namespace Vellocet.Sdk.Editor.Tests
                         Assert.That(compiled.compilationReceiptPath, Is.EqualTo(receiptPath));
                         Assert.That(compiled.sceneReference.AssetGUID, Is.EqualTo(sceneGuid));
                     }
-                    Assert.That(AssetDatabase.GetDependencies(compiled.compiledScenePath).Any(path =>
-                        path.EndsWith("/OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase)), Is.False);
+                    Assert.That(AssetDatabase.GetDependencies(compiled.compiledScenePath, false).Any(path =>
+                        path.EndsWith("/OcclusionCullingData.asset", StringComparison.OrdinalIgnoreCase)), Is.True);
                     Assert.That(compiled.Enabled, Is.True);
                     Assert.That(compiled.IsDraft, Is.False);
                     Assert.That(BaseMapAuthoring.TryValidateCompiled(compiled, out var error), Is.True, error);

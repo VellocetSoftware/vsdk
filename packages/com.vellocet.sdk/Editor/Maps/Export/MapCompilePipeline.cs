@@ -378,6 +378,12 @@ namespace Vellocet.Sdk.Editor.Maps
                     : MapCompilePassResult.Fail(message));
 
             yield return new DelegateMapCompilePass(
+                "bake-occlusion",
+                0.972f,
+                "Baking static visibility.",
+                ctx => BakeVisibility(ctx.Scene));
+
+            yield return new DelegateMapCompilePass(
                 "finalize-generated-meshes",
                 0.975f,
                 "Finalizing generated render mesh memory.",
@@ -393,6 +399,35 @@ namespace Vellocet.Sdk.Editor.Maps
                     ? MapCompilePassResult.Pass(message)
                     : MapCompilePassResult.Fail(message));
         }
+
+        // Unity 6.7 applies the baked visibility API to every loaded scene.
+#pragma warning disable CS0618
+        private static MapCompilePassResult BakeVisibility(Scene scene)
+        {
+            if (SceneManager.sceneCount != 1 || SceneManager.GetActiveScene() != scene)
+                return MapCompilePassResult.Fail("Visibility baking requires the compiled scene to be open alone.");
+
+            StaticOcclusionCulling.Clear();
+            var count = 0;
+            foreach (var root in scene.GetRootGameObjects())
+            foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var flags = GameObjectUtility.GetStaticEditorFlags(renderer.gameObject);
+                if (!renderer.staticShadowCaster || (flags & StaticEditorFlags.ContributeGI) == 0)
+                    continue;
+                var target = flags | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic;
+                if (flags != target)
+                    GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, target);
+                if (renderer.enabled && renderer.gameObject.activeInHierarchy) count++;
+            }
+            if (count == 0)
+                return MapCompilePassResult.Pass("No active static geometry to bake.");
+
+            return StaticOcclusionCulling.Compute()
+                ? MapCompilePassResult.Pass($"Baked visibility for {count} static mesh renderer(s).")
+                : MapCompilePassResult.Fail("Static visibility baking failed. Check the Unity occlusion bake log.");
+        }
+#pragma warning restore CS0618
 
         private static bool ValidateRuntimeDependencies(MapCompileContext context, out string message)
         {

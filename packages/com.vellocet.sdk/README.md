@@ -25,6 +25,10 @@ documentation and compiler checks live in the Vertex repository's `docs/` folder
 `Runtime/Maps` owns map data and game modes. `Editor/UI` contains shared window,
 GUI and style code. Other editor/runtime folders group their matching features.
 
+Map compilation automatically bakes static visibility after removing editor-only
+content. Moving brushes are excluded during renderer normalization. A failed bake
+stops publication. No visibility choice is stored in Vertex or the map runtime.
+
 Map bake synchronization stores lightmap textures, reflection textures and probe
 payloads once, under `Generated/Bakes/<baking-scene-guid>/` beside the authoring
 scene. Moving those assets preserves their Unity GUIDs and importer settings.

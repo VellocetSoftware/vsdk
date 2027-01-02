@@ -19,7 +19,6 @@
     "Vellocet.Spatial",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
-    "Unity.RenderPipelines.GPUDriven.Runtime",
     "Vellocet.Foundation.Editor"
   ],
   "optionalUnityReferences": [
